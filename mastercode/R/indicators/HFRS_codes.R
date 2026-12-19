@@ -16,7 +16,7 @@ add_indicator(
   type      = "DIAG",
   name      = "HFRS1",
   short_txt = "Bacterial intest infect",
-  code      = "A04",
+  code      = "DA04",
   icd8      = "",
   w         = 1.1
 )
@@ -25,7 +25,7 @@ add_indicator(
   type      = "DIAG",
   name      = "HFRS2",
   short_txt = "Diarrhoea infectious",
-  code      = "A09",
+  code      = "DA09",
   icd8      = "",
   w         = 1.1
 )
@@ -34,7 +34,7 @@ add_indicator(
   type      = "DIAG",
   name      = "HFRS3",
   short_txt = "Other Septicaemia",
-  code      = "A41",
+  code      = "DA41",
   icd8      = "",
   w         = 1.6
 )
@@ -43,7 +43,7 @@ add_indicator(
   type      = "DIAG",
   name      = "HFRS4",
   short_txt = "Streptococcus",
-  code      = "B95",
+  code      = "DB95",
   icd8      = "",
   w         = 1.7
 )
@@ -52,7 +52,7 @@ add_indicator(
   type      = "DIAG",
   name      = "HFRS5",
   short_txt = "Other bacterial agents as cause",
-  code      = "B96",
+  code      = "DB96",
   icd8      = "",
   w         = 2.9,
   crit      = 'diagtype == "B"'
@@ -64,7 +64,7 @@ add_indicator(
   type      = "DIAG",
   name      = "HFRS101",
   short_txt = "Enabling devices dependency",
-  code      = "Z99",
+  code      = "DZ99",
   icd8      = "",
   w         = 0.8
 )

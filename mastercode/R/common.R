@@ -1,7 +1,15 @@
-localmacropath<-"mastercode/R/functions/"
-source(paste0(localmacropath,"utilities.R"))
-source(paste0(localmacropath,"datasources.R"))
-source(paste0(localmacropath,"indicators.R"))
+# localmacropath kan sættes før common.R indlæses (fx i studieskabelonens 00_config.R)
+if (!exists("localmacropath")) localmacropath<-"C:/Users/hes8na/OneDrive - Region Syddanmark/Dokumenter/GitHub/DSTWorkflow/mastercode/R/functions/"
+
+# utilities.R først (biblioteker og interne hjælpefunktioner), derefter én fil pr. brugerfunktion
+for (f in c("utilities.R",
+            "add_datasource.R", "get_datasource.R",
+            "add_indicator.R", "get_indicator.R", "clone_indicator.R", "indicator_overview.R",
+            "get_data.R", "get_full.R", "merge_data.R",
+            "multico_score.R", "score_sets.R",
+            "save_data.R", "read_data.R"))
+  source(paste0(localmacropath, f), encoding = "UTF-8")
+rm(f)
 
 add_datasource(
   # data source header (type in indicators, get, merge)                                           
@@ -263,8 +271,7 @@ source(paste0(localmacropath,"../indicators/ube_codes.R"))
 source(paste0(localmacropath,"../indicators/lmdb_codes.R"))
 source(paste0(localmacropath,"../indicators/charlson_codes.R"))
 source(paste0(localmacropath,"../indicators/cha2ds2_vasc_codes.R"))
-# der mangler koder i diag_codes og lmdb_codes, der skal tages udgangspunkt i versioner på DS 
-#source(paste0(localmacropath,"../indicators/hasbled_codes.R"))
-#source(paste0(localmacropath,"../indicators/segal_codes.R"))
-#source(paste0(localmacropath,"../indicators/hfdiabhyp_codes.R"))
-#source(paste0(localmacropath,"../indicators/hrfs_codes"))
+source(paste0(localmacropath,"../indicators/hasbled_codes.R"))
+source(paste0(localmacropath,"../indicators/segal_codes.R"))
+source(paste0(localmacropath,"../indicators/hfdiabhyp_codes.R"))
+source(paste0(localmacropath,"../indicators/hfrs_codes.R"))

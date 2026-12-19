@@ -30,11 +30,11 @@ add_indicator(
   name      = "hasbled4",
   short_txt = "Bleeding",
   code      = c(get_indicator("DIAG","ICBleed")$codes,
-                get_indicator("DIAG","IMBleed")$codes,
+                get_indicator("DIAG","MBleed")$codes,
                 get_indicator("DIAG","genBleed")$codes,
                 get_indicator("DIAG","OCBleed")$codes),
   icd8      = c(get_indicator("DIAG","ICBleed")$icd8,
-                get_indicator("DIAG","IMBleed")$icd8,
+                get_indicator("DIAG","MBleed")$icd8,
                 get_indicator("DIAG","genBleed")$icd8,
                 get_indicator("DIAG","OCBleed")$icd8),
   w         = 1
@@ -69,7 +69,7 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 1,
-  crit      = "((HypertensionDiagMCSDdate > 0) + (HypertensionMediMCSDdate > 0)) > 0"
+  crit      = "((HypertensionDiag > 0) + (HypertensionMedi > 0)) > 0"
 )
 
 # HAS-BLED (LMDB)
@@ -83,4 +83,4 @@ add_indicator(
                 get_indicator("LMDB","nsaid")$codes),
   w         = 1,
   wdays     = 180
-)
+)

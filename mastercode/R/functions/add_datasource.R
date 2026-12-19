@@ -1,9 +1,11 @@
-# Datasources: Metadata structure to identify datasources on Statistics Denmark
+# ============================================================================
+# DST Workflow - add_datasource()
+# Define a datasource (SAS: %DatasourceDef); kept in the object 'datasources'
+# Help: mastercode/R/help/add_datasource.md
+# Internal helper functions are in utilities.R
+# ============================================================================
 
-library(tibble)
-library(dplyr)
-library(stringr)
-
+# Metadata structure to identify datasources on Statistics Denmark
 datasources <- tibble::tibble(
   head     = character(),
   source   = list(),   # listekolonne: fx c("LPR","PRIV","PSYK","LPR3")

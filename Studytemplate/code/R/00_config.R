@@ -1,257 +1,190 @@
 # ============================================================================
-# DST Workflow - R Translation
-# Configuration Layer (replaces master.sas & common.sas)
+# DST Workflow - studieskabelon (R)
+# 00_config.R: projektopsætning og studievalg (svarer til master.sas)
+#
+# Kør hele filen. Nederst kaldes 01_querydata.R, som henter data:
+#   initial_data_collection()  - basispopulation (kør 1 gang)
+#   supplemental_data()        - tillægsdata til populationen (kør 1 gang)
 # ============================================================================
-# This file defines global project configuration, data sources, and indicators
-# Load this first before running other scripts
 
 # install if needed:
-# install.packages(c('haven', 'data.table', 'tidyverse', 'lubridate', 'glue'))
+# install.packages(c("DBI", "duckdb", "arrow", "dplyr", "tibble", "stringr", "rlang", "openxlsx"))
 
-library(haven)        # Read SAS files
-library(data.table)   # Efficient data manipulation
-library(tidyverse)    # Data wrangling
-library(lubridate)    # Date handling
-library(glue)         # String interpolation
+library(DBI)
+library(duckdb)
+library(arrow)
+library(dplyr)
+library(tibble)
+library(stringr)
 
 # ============================================================================
-# 1. PROJECT CONFIGURATION
+# 1. PROJEKTKONFIGURATION
 # ============================================================================
 
 config <- list(
-  # Project paths
-  project_number = "012345",
-  global_project = "xxxxx",
+  # global sti er fælles for alle projekter
+  global_project      = "xxxxx",
   global_project_path = "X:/Projekter/xxxxx",
-  
-  project_name = "PXXX_yyyyyy",
-  project_owner_initials = "QQQ",
-  project_description = "Template project",
-  project_date = Sys.Date(),
-  
-  project_path = "X:/Projekter/xxxxx/projects/PXXX_yyyyyy",
-  project_start_year = 1977,
-  
-  # Data paths
-  master_lib_path = "D:/data/Workdata/012345/data/SAS/Master",
-  risk_lib_path = "D:/data/Workdata/012345/data/SAS/RISKData2",
-  
-  local_work_dir = "X:/Projekter/xxxxx/projects/PXXX_yyyyyy/tempdata/R",
-  local_final_dir = "X:/Projekter/xxxxx/projects/PXXX_yyyyyy/data/R",
-  local_code_dir = "X:/Projekter/xxxxx/projects/PXXX_yyyyyy/code/R",
-  local_log_dir = "X:/Projekter/xxxxx/projects/PXXX_yyyyyy/out",
-  
-  # Global date range
-  global_end = as.Date("2099-12-31"),
-  year_in_days = 365.25,
-  
-  # Logging
-  create_log = TRUE,
-  create_timelog = TRUE,
-  sql_max = "max",
-  
-  # Available years for data (adjust based on your data)
-  available_years = 1977:2024
+
+  # projektspecifikke navne
+  project_name           = "PXXX_yyyyyy",
+  project_owner_initials = "QQQ",              # erstat
+  project_description    = "Template project", # erstat
+  project_date           = Sys.Date(),         # erstat
+
+  project_start_year = 1977,   # se på data fra og med dette år
+  project_end_date   = Sys.Date(),
+
+  use_icd8 = FALSE             # TRUE: medtag ICD-8 koder (SAS: useICD8)
 )
 
-# Create output directories if they don't exist
-dir.create(config$local_work_dir, recursive = TRUE, showWarnings = FALSE)
-dir.create(config$local_final_dir, recursive = TRUE, showWarnings = FALSE)
-dir.create(config$local_log_dir, recursive = TRUE, showWarnings = FALSE)
+config$project_path   <- file.path(config$global_project_path, "projects", config$project_name)
+
+# mastercode og masterdata (parquet)
+config$macro_path     <- file.path(config$global_project_path, "Mastercode/R")
+config$parquet_path   <- "E:/ProjektDB/OPEN/Workdata/xxxxxx/Masterdata/Data/parquet/master"
+
+# lokale mapper (SAS: localworkdir, localfinaldir, localcodedir, locallogdir)
+config$local_work_dir  <- file.path(config$project_path, "tempdata/R")   # SAS: mydata
+config$local_final_dir <- file.path(config$project_path, "data/R")       # SAS: myfinal
+config$local_stata_dir <- file.path(config$project_path, "data/Stata")
+config$local_code_dir  <- file.path(config$project_path, "code/R")
+config$local_log_dir   <- file.path(config$project_path, "out")
+
+config$from_date <- as.Date(paste0(config$project_start_year, "-01-01"))
+config$max_rows  <- NA     # SAS: sqlmax; sæt fx 1000 under test
+
+for (d in c(config$local_work_dir, config$local_final_dir, config$local_log_dir))
+  dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
 # ============================================================================
-# 2. DATA SOURCE DEFINITIONS
+# 2. FÆLLES FUNKTIONER, DATAKILDER OG INDIKATORER (SAS: common.sas)
 # ============================================================================
-# These replace %datasourceDef() from common.sas
-# Each source defines table structure and column mappings
 
-sources <- list(
-  
-  # LPR (Landspatientregistret - National Hospital Register)
-  LPR = list(
-    head = "LPR",
-    primary_prefix = "ADM",      # LPRprim=ADM
-    diag_table = "DIAG",         # LPRdiag=DIAG
-    opr_table = "SKS_OPR",        # LPRopr=SKS_OPR
-    ube_table = "SKS_UBE",        # LPRube=SKS_UBE
-    
-    key_col = "kontakt_id",
-    code_col_diag = "diag",
-    code_col_opr = "proc",
-    code_col_ube = "proc",
-    date_col_diag = "start",
-    date_col_opr = "start_proc",
-    date_col_ube = "start_proc",
-    
-    std_cols_diag = c("pnr", "start", "slut", "prioritet", "diag", "diagtype", "kontakt_id", "forloeb_id"),
-    std_cols_opr = c("pnr", "start", "start_proc", "proc", "proctype", "kontakt_id"),
-    std_cols_ube = c("pnr", "start", "start_proc", "proc", "proctype", "kontakt_id"),
-    
-    sources = c("LPR", "PSYK", "PRIV", "LPR3")
-  ),
-  
-  # DIAG (Diagnosis data)
-  DIAG = list(
-    head = "DIAG",
-    key_col = "kontakt_id",
-    code_col = "diag",
-    date_col = "start",
-    std_cols = c("pnr", "start", "slut", "prioritet", "diag", "diagtype", "kontakt_id", "forloeb_id")
-  ),
-  
-  # OPR (Operations/Procedures)
-  OPR = list(
-    head = "OPR",
-    key_col = "kontakt_id",
-    code_col = "proc",
-    date_col = "start_proc",
-    std_cols = c("pnr", "start", "start_proc", "proc", "proctype", "kontakt_id")
-  ),
-  
-  # UBE (Procedures/Investigations)
-  UBE = list(
-    head = "UBE",
-    key_col = "kontakt_id",
-    code_col = "proc",
-    date_col = "start_proc",
-    std_cols = c("pnr", "start", "start_proc", "proc", "proctype", "kontakt_id")
-  ),
-  
-  # LMDB (Lægemiddeldatabasen - Medicine prescription database)
-  LMDB = list(
-    head = "LMDB",
-    primary_prefix = "LMDB",
-    key_col = NULL,
-    code_col = "atc",
-    date_col = "eksd",
-    std_cols = c("pnr", "eksd", "atc")
-  ),
-  
-  # LAB (Laboratory data)
-  LAB = list(
-    head = "LAB",
-    primary_prefix = "LAB_DM_FORSKER",
-    key_col = NULL,
-    code_col = NULL,
-    date_col = NULL,
-    std_cols = c("pnr")  # Modify based on actual LAB structure
-  ),
-  
-  # PATO (Pathology data)
-  PATO = list(
-    head = "PATO",
-    primary_prefix = "fctrekvisition",
-    data_table = "dimpatologiskdiagnose",
-    data_table_2 = "fctpatologiskprocedure",
-    key_col = "dw_ek_rekvisition",
-    code_col = "diagnose_snomed_kode",
-    date_col = "dato_rekvirering",
-    std_cols = c("pnr", "dw_ek_rekvisition", "dato_rekvirering", "diagnose_snomed_kode", 
-                 "diagnose_snomed_sekvensnummer", "instans_undersogende")
-  ),
-  
-  # CAR (Cancer Register)
-  CAR = list(
-    head = "CAR",
-    primary_prefix = "tumor_aarlig",
-    key_col = NULL,
-    code_col = "diagnose",
-    date_col = NULL,
-    std_cols = c("pnr", "diagnose")
-  )
+localmacropath <- paste0(config$macro_path, "/functions/")
+source(file.path(config$macro_path, "common.R"))   # funktioner, datasources og indicators
+
+options(dst_parquet_path = config$parquet_path,
+        dst_work_dir     = config$local_work_dir,  # save_data(), read_data(), merge_data() m.fl.
+        verbose_findrows = FALSE)                  # TRUE: vis genereret SQL
+
+# 2a. Standard CPR-tabeller til fulde udtræk.
+#     Bør på sigt flyttes til mastercode/R/common.R. Tjek tabelnavnene mod
+#     parquet-mappen; tom select = alle variable.
+add_datasource(head = "POPULATION", source = "POPULATION", keytbl = "population")
+add_datasource(head = "VANDRINGER", source = "VANDRINGER", keytbl = "vandringer")
+add_datasource(head = "DOD",        source = "DOD",        keytbl = "dod")
+add_datasource(head = "DODSAASG",   source = "DODSAASG",   keytbl = "dodsaasg")
+add_datasource(head = "SSSY",       source = "SSSY",       keytbl = "sssy")
+add_datasource(head = "SYSI",       source = "SYSI",       keytbl = "sysi")
+
+# 2b. Lokale, studiespecifikke datakilder og koder (SAS: local_codes.sas).
+#     Defineres efter de fælles, så en lokal definition med samme type og navn
+#     overskriver den fælles.
+local_datasources <- file.path(config$local_code_dir, "local_datasources.R")
+local_indicators  <- file.path(config$local_code_dir, "local_indicators.R")
+if (file.exists(local_datasources)) source(local_datasources, encoding = "UTF-8")
+if (file.exists(local_indicators))  source(local_indicators,  encoding = "UTF-8")
+
+# ============================================================================
+# 3. BASISPOPULATION
+# ============================================================================
+# Indikatornavne pr. type (= head i datasources). Brug én type eller kombinér,
+# fx diagnose og lægemiddel. NULL = ikke brugt.
+# Eksempel: base <- list(DIAG = "istroke TIA")
+
+base <- list(
+  DIAG = NULL,     # LPR eksempel
+  LMDB = NULL,     # ATC eksempel
+  OPR  = NULL,
+  UBE  = NULL,
+  LAB  = NULL,
+  CAR  = NULL,
+  PATO = NULL
 )
 
 # ============================================================================
-# 3. INDICATOR DEFINITIONS
+# 4. TILLÆGSDATA
 # ============================================================================
-# These replace %IndicatorDef() calls from local_codes.sas
-# Structure: list of lists with code definitions
+# Eksempler på lister - erstat med de oplysninger, studiet har brug for.
+# Flere lister af samme type kan samles med c(), fx DIAG = c(diaglist, diaglist1).
 
-indicators <- list(
-  # Example structure (replace with actual indicators from your study)
-  # DIAG_slemdiag = list(
-  #   type = "DIAG",
-  #   codes = c("DA666", "DA667"),
-  #   label = "det går ondt, av av",
-  #   icd8 = "666",
-  #   criteria = NULL,
-  #   weight = NULL,
-  #   weight_days = NULL
-  # )
+diaglist  <- NULL     # fx "hf ihd hyplpr"
+diaglist1 <- NULL
+medlist   <- NULL     # fx "ace loop"
+oprlist   <- NULL     # operationer
+ubelist   <- NULL     # undersøgelser
+lablist   <- NULL
+
+supplemental <- list(
+  DIAG = c(diaglist, diaglist1),
+  LMDB = medlist,
+  OPR  = oprlist,
+  UBE  = ubelist,
+  LAB  = lablist,
+  CAR  = NULL,
+  PATO = NULL,
+  HMDB = NULL
 )
 
-# Function to add indicator definitions (similar to %IndicatorDef)
-add_indicator <- function(indicators, type, name, codes, label, icd8 = NULL, 
-                          criteria = NULL, weight = NULL, weight_days = NULL) {
-  
-  indicator_name <- paste0(type, "_", name)
-  
-  indicators[[indicator_name]] <- list(
-    type = toupper(type),
-    name = name,
-    codes = codes,
-    label = label,
-    icd8 = icd8,
-    criteria = criteria,
-    weight = weight,
-    weight_days = weight_days
-  )
-  
-  return(indicators)
-}
-
-# Example usage:
-# indicators <- add_indicator(indicators, "DIAG", "cvd", 
-#                             codes = c("DI10", "DI11", "DI12"),
-#                             label = "Cardiovascular disease",
-#                             icd8 = "390 391 392 393 394 395 396 397 398 410 411 412 413 414 415")
-
-# ============================================================================
-# 4. BASE POPULATION DEFINITIONS
-# ============================================================================
-# Define which indicators to use for base population
-
-base_population_config <- list(
-  # Set to indicator names to include, or NULL to skip
-  diag = NULL,     # c("cvd", "diabetes")
-  medi = NULL,     # c("antihypertensive")
-  opr = NULL,      # c("cabg")
-  ube = NULL,      # c("ct_scan")
-  car = NULL,      # c("cancer")
-  pato = NULL      # c("pathology_finding")
+# Fulde udtræk af grundtabellerne for populationen (SAS: HentFuld...).
+# Hver gruppe angiver datakilder (head i datasources), der hentes med alle
+# variable; tabeller med nøgler (fx adm og diag) flettes af get_data().
+full_extract <- list(
+  CPR   = TRUE,     # standard CPR, forventes anvendt i alle studier
+  SOCIO = FALSE,
+  SSSY  = FALSE,
+  CAR   = FALSE,
+  PATO  = FALSE,
+  LPR   = FALSE,
+  LMDB  = FALSE,
+  LAB   = FALSE
 )
 
-# ============================================================================
-# 5. SUPPLEMENTAL DATA CONFIGURATION
-# ============================================================================
-# Define which registry tables to include for each population member
-
-supplemental_config <- list(
-  # Standard CPR data (always included)
-  standard_cpr = TRUE,
-  
-  # Optional full extracts (set to TRUE to include)
-  full_socio = FALSE,      # AKM, FAIK, UDDF
-  full_sssy = FALSE,       # SSSY, SYSI
-  full_car = FALSE,        # Tumor register
-  full_pato = FALSE,       # Pathology
-  full_lpr = FALSE,        # Full hospital discharge register
-  full_lmdb = FALSE,       # Full prescription register
-  full_lab = FALSE,        # Full laboratory data
-  
-  # Selective extracts (define indicators to use)
-  diag_all = NULL,         # c("diag1", "diag2")
-  medi_all = NULL,         # c("medi1", "medi2")
-  opr_all = NULL,
-  ube_all = NULL,
-  lab_all = NULL,
-  car_all = NULL,
-  pato_all = NULL,
-  hmedi_all = NULL
+full_extract_sources <- list(
+  CPR   = c("POPULATION", "VANDRINGER", "BEF", "DOD", "DODSAASG"),
+  SOCIO = c("AKM", "FAIK", "UDD"),
+  SSSY  = c("SSSY", "SYSI"),
+  CAR   = "CAR",
+  PATO  = "PATO",
+  LPR   = c("DIAG", "OPR", "UBE"),
+  LMDB  = c("LMDB", "HMDB"),
+  LAB   = "LAB"
 )
 
-cat("\n=== Configuration loaded ===")
-cat("\nProject:", config$project_name)
-cat("\nWork directory:", config$local_work_dir)
-cat("\nAvailable data sources:", paste(names(sources), collapse = ", "))
-cat("\n")
+# Multimorbiditetsindeks (navne som i add_indicator); de nødvendige
+# indikatorer hentes med tillægsdata og scoren beregnes i 02_makedata.R
+use_scores <- c(
+  charlson    = FALSE,
+  segal       = FALSE,
+  hfrs        = FALSE,
+  cha2ds2vasc = FALSE,
+  hasbled     = FALSE
+)
+scores <- names(use_scores)[use_scores]
+
+# ============================================================================
+# 5. DOKUMENTATION AF KODER (SAS: %makedoc / %create_datalist)
+# ============================================================================
+# Skriver alle anvendte indikatorer med koder til Excel i out-mappen.
+
+sets <- toupper(normalize_vec(c(unlist(base), unlist(supplemental),
+                                unlist(score_sets(scores)), toupper(scores))))
+if (length(sets) > 0)
+  indicator_overview(name = paste0("^(", paste(sets, collapse = "|"), ")$"),
+                     file = file.path(config$local_log_dir, "indicatorlist.xlsx"))
+
+# ============================================================================
+# 6. KØR DATAINDSAMLING
+# ============================================================================
+
+source(file.path(config$local_code_dir, "01_querydata.R"), encoding = "UTF-8")
+
+# opdel dataindsamlingen i to trin, udkommentér efter behov
+# basispopulation - kør 1 gang
+initial_data_collection()
+# tillægsdata for basispopulationen - kør 1 gang (kræver initial_data_collection)
+supplemental_data()
+
+# dan studiedatasættet
+source(file.path(config$local_code_dir, "02_makedata.R"), encoding = "UTF-8")

@@ -65,7 +65,7 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 1,
-  crit      = "((HeartFailDiagMCSDdate > 0) + (HeartFailMediMCSDdate > 0)) > 0"
+  crit      = "((HeartFailDiag > 0) + (HeartFailMedi > 0)) > 0"
 )
 
 add_indicator(
@@ -75,7 +75,7 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 1,
-  crit      = "((HypertensionDiagMCSDdate > 0) + (HypertensionMediMCSDdate > 0)) > 0"
+  crit      = "((HypertensionDiag > 0) + (HypertensionMedi > 0)) > 0"
 )
 
 add_indicator(
@@ -85,5 +85,5 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 1,
-  crit      = "((DiabetesDiagMCSDdate > 0) + (DiabetesMediMCSDdate > 0)) > 0"
-)
+  crit      = "((DiabetesDiag > 0) + (DiabetesMedi > 0)) > 0"
+)

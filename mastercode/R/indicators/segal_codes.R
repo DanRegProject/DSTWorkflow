@@ -1,10 +1,22 @@
+# Segal et al, Development of a claims-based frailty indicator anchored to a
+# well-established frailty phenotype. Med Care 2017 Jul;55(7):716-722
+
+# Link mellem lineær prædiktor og score (SAS: %let LINKsegal); 'score' er den summerede score
+add_indicator(
+  type      = "LINK",
+  name      = "segal",
+  short_txt = "Segal frailty: sandsynlighed (logistisk link)",
+  code      = "empty",
+  crit      = "1/(1+exp(-score))"
+)
+
 # Segal (DIAG)
 
 add_indicator(
   type      = "DIAG",
   name      = "segal1",
   short_txt = "Parkinson",
-  code      = "G20",
+  code      = "DG20",
   icd8      = "",
   w         = 0.5
 )
@@ -13,7 +25,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal2",
   short_txt = "Impaired mobility",
-  code      = "R26 Z74 Z75 Z993",
+  code      = "DR26 DZ74 DZ75 DZ993",
   icd8      = "",
   w         = 1.24
 )
@@ -22,7 +34,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal3",
   short_txt = "Depression, wide def.",
-  code      = "F204 F251 F31 F32 F33 F341 F38 F41 F43 F44 F920 T43 Y490 Y492",
+  code      = "DF204 DF251 DF31 DF32 DF33 DF341 DF38 DF41 DF43 DF44 DF920 DT43 DY490 DY492",
   icd8      = "",
   w         = 0.54
 )
@@ -38,7 +50,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal5",
   short_txt = "Arthritis (any type)",
-  code      = "M0 M1 M20 M21 M22 M23 M24 M32 M33 M34 M35 M36 M43 M6 M70 M71 M72 M75 M76 M77 M78 M79 R26 R29 Z87",
+  code      = "DM0 DM1 DM20 DM21 DM22 DM23 DM24 DM32 DM33 DM34 DM35 DM36 DM43 DM6 DM70 DM71 DM72 DM75 DM76 DM77 DM78 DM79 DR26 DR29 DZ87",
   icd8      = "",
   w         = 0.43
 )
@@ -47,7 +59,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal6",
   short_txt = "Cognitive impairment",
-  code      = "F0 G30 G31 R41 R46 Z032",
+  code      = "DF0 DG30 DG31 DR41 DR46 DZ032",
   icd8      = "",
   w         = 0.33
 )
@@ -56,7 +68,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal7",
   short_txt = "Stroke (wide def)",
-  code      = "I6",
+  code      = "DI6",
   icd8      = "",
   w         = 0.28
 )
@@ -65,7 +77,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal8",
   short_txt = "Paranoia",
-  code      = "F06 F20 F21 F22 F23 F24 F25 F28 F29 F32 F33 F44 F600",
+  code      = "DF06 DF20 DF21 DF22 DF23 DF24 DF25 DF28 DF29 DF32 DF33 DF44 DF600",
   icd8      = "",
   w         = 0.24
 )
@@ -74,7 +86,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal9",
   short_txt = "Chronic skin ulcer",
-  code      = "L89 L97 L98",
+  code      = "DL89 DL97 DL98",
   icd8      = "",
   w         = 0.23
 )
@@ -83,7 +95,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal10",
   short_txt = "Pneumonia (wide def)",
-  code      = "A221 A37 A481 B250 B440 B778 J1 J69",
+  code      = "DA221 DA37 DA481 DB250 DB440 DB778 DJ1 DJ69",
   icd8      = "",
   w         = 0.21
 )
@@ -92,7 +104,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal11",
   short_txt = "Skin and soft tissue infection",
-  code      = "A20 A21 A22 A31 A36 A46 L0 L10 L88 L98 K12 E83",
+  code      = "DA20 DA21 DA22 DA31 DA36 DA46 DL0 DL10 DL88 DL98 DK12 DE83",
   icd8      = "",
   w         = 0.18
 )
@@ -101,7 +113,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal12",
   short_txt = "Mycoses",
-  code      = "B35 B36 B37 B38 B39 B4",
+  code      = "DB35 DB36 DB37 DB38 DB39 DB4",
   icd8      = "",
   w         = 0.14
 )
@@ -110,7 +122,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal13",
   short_txt = "Gout or other crystal-induced arthopathy",
-  code      = "M10 M11 N20",
+  code      = "DM10 DM11 DN20",
   icd8      = "",
   w         = 0.08
 )
@@ -119,7 +131,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal14",
   short_txt = "Falls",
-  code      = "W0 W1",
+  code      = "DW0 DW1",
   icd8      = "",
   w         = 0.08
 )
@@ -128,7 +140,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal15",
   short_txt = "Muscoloskeletal problems",
-  code      = "E106F E116F G45 M R29 Z783",
+  code      = "DE106F DE116F DG45 DM DR29 DZ783",
   icd8      = "",
   w         = 0.05
 )
@@ -137,7 +149,7 @@ add_indicator(
   type      = "DIAG",
   name      = "segal16",
   short_txt = "Urinary tract infection (wide def)",
-  code      = "A368 N10 N11 N12 N15 N16 N288 N30 N34 N35 N390",
+  code      = "DA368 DN10 DN11 DN12 DN15 DN16 DN288 DN30 DN34 DN35 DN390",
   icd8      = "",
   w         = 0.05
 )
@@ -151,7 +163,7 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 0.09,
-  crit      = "((MCSDate - birthdate)/365)"          # som tekst, som du fortolker i din score-funktion
+  crit      = "((MCSDate - birthdate)/365)"          # alder i år; bidrag = w * alder
 )
 
 add_indicator(
@@ -193,7 +205,7 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 0.09,
-  crit      = "((MCSDate - indate)/30.4) < 6"
+  crit      = "((MCSDate - indate)/30.4) < 6"   # indate (seneste indlæggelse) skal findes i basedata
 )
 
 add_indicator(
@@ -203,5 +215,5 @@ add_indicator(
   code      = "empty",
   icd8      = "",
   w         = 0.31,
-  crit      = "(CharlsonMCSDate > 0)"   # tilpas navn efter din R-implementering
-)
+  crit      = "(charlson > 0)"   # beregnes af multico_score()
+)

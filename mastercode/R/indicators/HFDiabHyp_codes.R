@@ -2,7 +2,7 @@
 
 clone_indicator(
   from_type      = "LMDB",
-  from_name      = loop,
+  from_name      = "loop",
   to_name        = "HeartFailMedi1",
   w              = 1
 )
@@ -28,7 +28,7 @@ clone_indicator(
 clone_indicator(
   from_type      = "LMDB",
   to_nam    = "DiabetesMedi1",
-  from_name = "DiabetesATC",
+  from_name = "DiabATC",
   w         = 1
 )
 

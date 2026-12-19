@@ -5,7 +5,7 @@ add_indicator(
   type      = "DIAG",
   name      = "alcorel",
   short_txt = "alcohol related diseases",
-  code      = "e244 e529a f105 f106 f107 f108 f109 g312 g621 g721 i426 k292 k70 k852 k860 l278a o354 p043"
+  code      = "DE244 DE529A DF105 DF106 DF107 DF108 DF109 DG312 DG621 DG721 DI426 DK292 DK70 DK852 DK860 DL278A DO354 DP043"
 )
 
 # alco - alcohol abuse
@@ -13,7 +13,7 @@ add_indicator(
   type      = "DIAG",
   name      = "alco",
   short_txt = "alcohol abuse",
-  code      = "f100 f101 f102 f103 f104 r780 t500a t51 x65 z714 z721 z358m10 z39310 z3932 z502 z714 z721"
+  code      = "DF100 DF101 DF102 DF103 DF104 DR780 DT500A DT51 DX65 DZ714 DZ721 DZ358M10 DZ39310 DZ3932 DZ502 DZ714 DZ721"
 )
 
 # copd - chronic obstructive pulmonary disorder (kol)
@@ -21,7 +21,7 @@ add_indicator(
   type      = "DIAG",
   name      = "copd",
   short_txt = "chronic obstructive pulmonary disorder (kol)",
-  code      = "j44 alal21"
+  code      = "DJ44 ALAL21"
 )
 
 # diablpr - diabetes mellitus
@@ -29,7 +29,7 @@ add_indicator(
   type      = "DIAG",
   name      = "diablpr",
   short_txt = "diabetes mellitus",
-  code      = "e10 e11 e12 e13 e14 h360 o240 o241 o242 o243"
+  code      = "DE10 DE11 DE12 DE13 DE14 DH360 DO240 DO241 DO242 DO243"
 )
 
 # diabcomp - diabetes with chronic complications
@@ -37,7 +37,7 @@ add_indicator(
   type      = "DIAG",
   name      = "diabcomp",
   short_txt = "diabetes with chronic complications",
-  code      = "e102 e103 e104 e105 e106 e107 e108 e112 e113 e114 e115 e116 e117 e118 h360"
+  code      = "DE102 DE103 DE104 DE105 DE106 DE107 DE108 DE112 DE113 DE114 DE115 DE116 DE117 DE118 DH360"
 )
 
 # dvtall - deep venous thrombosis (inclusive)
@@ -45,7 +45,7 @@ add_indicator(
   type      = "DIAG",
   name      = "dvtall",
   short_txt = "deep venous thrombosis (inclusive)",
-  code      = "i636 i676 i801 i802 i803 i808 i809 i819 i822 i823 i828 i829 o223 o229 o871 o879"
+  code      = "DI636 DI676 DI801 DI802 DI803 DI808 DI809 DI819 DI822 DI823 DI828 DI829 DO223 DO229 DO871 DO879"
 )
 
 # dvtstr - deep venous thrombosis (exclusive)
@@ -53,7 +53,19 @@ add_indicator(
   type      = "DIAG",
   name      = "dvtstr",
   short_txt = "deep venous thrombosis (exclusive)",
-  code      = "i801 i802 i803 i808 i809"
+  code      = "DI801 DI802 DI803 DI808 DI809"
+)
+add_indicator(
+  type      = "DIAG",
+  name      = "Genbleed",
+  short_txt = "General bleeding",
+  code      = "DD500 DD62 DD683 DD698 DD699 DR58 DT792A DT792B"
+)
+add_indicator(
+  type      = "DIAG",
+  name      = "GIbleed",
+  short_txt = "Gastrointestinal bleeding",
+  code      = "DI850 DI864A DK226 DK228F DK250 DK252 DK254 DK256 DK260 DK262 DK264 DK266 DK270 DK272 DK274 DK276 DK280 DK282 DK284 DK286 DK290 DK298A DK625 DK638B DK638C DK661 DK838F DK868G DK920 DK921 DK922"
 )
 
 # hf - heart failure (inclusive cardiomyopathies)
@@ -61,15 +73,22 @@ add_indicator(
   type      = "DIAG",
   name      = "hf",
   short_txt = "heart failure (inclusive cardiomyopathies)",
-  code      = "i110 i130 i132 i420 i50 i426 i427 i429"
+  code      = "DI110 DI130 DI132 DI420 DI50 DI426 DI427 DI429"
 )
-
+# hf - heart failure (inclusive cardiomyopathies)
+add_indicator(
+  type      = "DIAG",
+  name      = "hf2",
+  short_txt = "Congestive heart failure",
+  code      = "DI110 DI130 DI132 DI420 DI50",
+  icd8      = "42709 42710 42711 42719 42899 78249"
+)
 # hfstr - heart failure str version
 add_indicator(
   type      = "DIAG",
   name      = "hfstr",
   short_txt = "heart failure str version",
-  code      = "i110 i130 i132 i420 i50"
+  code      = "DI110 DI130 DI132 DI420 DI50"
 )
 
 # hyplpr - hypertension
@@ -77,15 +96,20 @@ add_indicator(
   type      = "DIAG",
   name      = "hyplpr",
   short_txt = "hypertension",
-  code      = "i10 i11 i12 i13 i15"
+  code      = "DI10 DI11 DI12 DI13 DI15"
 )
-
+add_indicator(
+  type      = "DIAG",
+  name      = "ICbleed",
+  code      = "DI60 DI61 DI62 DI690 DI691 DI692",
+  short_txt = "Intracranial bleeding"
+)  
 # ihd - ischemic heart disease
 add_indicator(
   type      = "DIAG",
   name      = "ihd",
   short_txt = "ischemic heart disease",
-  code      = "i20 i21 i23 i24 i25"
+  code      = "DI20 DI21 DI23 DI24 DI25"
 )
 
 # liver - clinically relevant liver disease
@@ -93,15 +117,21 @@ add_indicator(
   type      = "DIAG",
   name      = "liver",
   short_txt = "clinically relevant liver disease",
-  code      = "b150 b160 b162 b18 b190 i85 k700 k701 k702 k703 k704 k709 k71 k72 k73 k74 k760 k766"
+  code      = "DB150 DB160 DB162 DB18 DB190 DI85 DK700 DK701 DK702 DK703 DK704 DK709 DK71 DK72 DK73 DK74 DK760 DK766"
 )
-
+# liver - clinically relevant liver disease
+add_indicator(
+  type      = "DIAG",
+  name      = "MBleed",
+  short_txt = "Extracranial or unclassified major bleeding",
+  code      = "DD629 DJ942 DN02 DR04 DR31 DR58"
+)
 # miall - myocardial infarction
 add_indicator(
   type      = "DIAG",
   name      = "miall",
   short_txt = "myocardial infarction",
-  code      = "i21 i23 i24"
+  code      = "DI21 DI23 DI24"
 )
 
 # mistr - myocardial infarction str version
@@ -109,7 +139,7 @@ add_indicator(
   type      = "DIAG",
   name      = "mistr",
   short_txt = "myocardial infarction str version",
-  code      = "i21"
+  code      = "DI21"
 )
 
 # mitralrheu - rheumatic mitral valve disease
@@ -117,7 +147,7 @@ add_indicator(
   type      = "DIAG",
   name      = "mitralrheu",
   short_txt = "rheumatic mitral valve disease",
-  code      = "i05 i080a i081a i083a"
+  code      = "DI05 DI080A DI081A DI083A"
 )
 
 # mitstenspec - mitral stenosis rheumatic and nonrheumatic
@@ -125,15 +155,24 @@ add_indicator(
   type      = "DIAG",
   name      = "mitstenspec",
   short_txt = "mitral stenosis rheumatic and nonrheumatic",
-  code      = "i050 i052 i342"
+  code      = "DI050 DI052 DI342"
 )
+
+# Ocbleed - Intraocular bleeding 
+add_indicator(
+  type      = "DIAG",
+  name      = "Ocbleed",
+  short_txt = "Intraocular bleeding",
+  code      = "DH052A DH313 DH356 DH431 DH450"
+)
+
 
 # obese25 - obesity (bmi = 25)
 add_indicator(
   type      = "DIAG",
   name      = "obese25",
   short_txt = "obesity (bmi = 25)",
-  code      = "e65 e66"
+  code      = "DE65 DE66"
 )
 
 # obese30 - obesity (bmi = 30)
@@ -141,7 +180,7 @@ add_indicator(
   type      = "DIAG",
   name      = "obese30",
   short_txt = "obesity (bmi = 30)",
-  code      = "e660b e660c e660d e660e e660f e660g e660h"
+  code      = "DE660B DE660C DE660D DE660E DE660F DE660G DE660H"
 )
 
 # obeseall - obesity (inklusive følger af overvægt anden overvægt)
@@ -149,7 +188,7 @@ add_indicator(
   type      = "DIAG",
   name      = "obeseall",
   short_txt = "obesity (inklusiv foelger af overvaegt anden overvaegt)",
-  code      = "e65 e66 e67 e68"
+  code      = "DE65 DE66 DE67 DE68"
 )
 
 # padall - peripheral arterial disease
@@ -157,7 +196,7 @@ add_indicator(
   type      = "DIAG",
   name      = "padall",
   short_txt = "peripheral arterial disease",
-  code      = "i70 i73 i74"
+  code      = "DI70 DI73 DI74"
 )
 
 # padstr - peripheral arterial ischemic disease
@@ -165,7 +204,7 @@ add_indicator(
   type      = "DIAG",
   name      = "padstr",
   short_txt = "peripheral arterial ischemic disease",
-  code      = "i702 i739a i739c i74"
+  code      = "DI702 DI739A DI739C DI74"
 )
 
 # padembo - peripheral arterial thromboemboli for s2 in cha2ds2vasc
@@ -173,7 +212,7 @@ add_indicator(
   type      = "DIAG",
   name      = "padembo",
   short_txt = "peripheral arterial thromboemboli for s2 in cha2ds2vasc",
-  code      = "i74"
+  code      = "DI74"
 )
 
 # padvasc - peripheral vascular/ischemic disease and aortic plaque for part of vasc in cha2ds2vasc
@@ -181,7 +220,7 @@ add_indicator(
   type      = "DIAG",
   name      = "padvasc",
   short_txt = "peripheral vascular/ischemic disease and aortic plague for part of vasc in cha2ds2vasc",
-  code      = "i700 i702 i708 i709 i739"
+  code      = "DI700 DI702 DI708 DI709 DI739"
 )
 
 # pneu - pneumonia
@@ -189,7 +228,7 @@ add_indicator(
   type      = "DIAG",
   name      = "pneu",
   short_txt = "pneumonia",
-  code      = "j12 j13 j14 j15 j16 j17 j18"
+  code      = "DJ12 DJ13 DJ14 DJ15 DJ16 DJ17 DJ18"
 )
 
 # renalchronic - chronic kidney disease
@@ -197,7 +236,7 @@ add_indicator(
   type      = "DIAG",
   name      = "renalchronic",
   short_txt = "chronic kidney disease",
-  code      = "e102 e112 e142 i120 i131 i132 i150 i151 n03 n04"
+  code      = "DE102 DE112 DE142 DI120 DI131 DI132 DI150 DI151 DN03 DN04"
 )
 
 # renal - renal disease
@@ -205,7 +244,7 @@ add_indicator(
   type      = "DIAG",
   name      = "renal",
   short_txt = "renal disease",
-  code      = "i12 i13 n00 n01 n02 n03 n04 n05 n07 n11 n14 n18 n19 q61 n17"
+  code      = "DI12 DI13 DN00 DN01 DN02 DN03 DN04 DN05 DN07 DN11 DN14 DN18 DN19 DQ61 DN17"
 )
 
 # Stroke
@@ -241,7 +280,7 @@ add_indicator(
   type      = "DIAG",
   name      = "vteall",
   short_txt = "venous thromboembolism (inclusive)",
-  code      = "h348e h348f i26 i636 i676 i801 i802 i803 i808 i809 i81 i822 i823 i828 i829 o223 o225 o229 o871 o879 o873 o882 t917c t817d"
+  code      = "DH348E DH348F DI26 DI636 DI676 DI801 DI802 DI803 DI808 DI809 DI81 DI822 DI823 DI828 DI829 DO223 DO225 DO229 DO871 DO879 DO873 DO882 DT917C DT817D"
 )
 
 # vtestr - venous thromboembolism (exclusive)
@@ -249,5 +288,5 @@ add_indicator(
   type      = "DIAG",
   name      = "vtestr",
   short_txt = "venous thromboembolism (exclusive)",
-  code      = "i26 i801 i802 i803 i808 i809"
+  code      = "DI26 DI801 DI802 DI803 DI808 DI809"
 )
