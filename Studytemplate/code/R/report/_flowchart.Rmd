@@ -1,0 +1,16 @@
+# Flowchart
+
+Excluded patients. The table summarises the number of patients excluded in
+each step (in the order given).
+
+```{r flowchart}
+d <- flowchart(d, by = setting("exposure"),
+  "Index date outside inclusion period" = idate < inclstart | idate > inclend,
+  "Invalid CPR"                         = is.na(birthdate),
+  "Death before or on index date"       = !is.na(deathdate) & deathdate <= idate,
+  "Not resident in Denmark at index date" = !resident_idate
+)
+report(flow_table(d))
+```
+
+Study population after exclusions: `r nrow(d)` patients.

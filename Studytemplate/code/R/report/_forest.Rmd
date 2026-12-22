@@ -1,0 +1,6 @@
+# Forest plot
+
+```{r forest, fig.height = 4, fig.cap = "Hazard ratios at the longest follow-up."}
+forest_plot(dplyr::filter(hr, fup == max(setting("fup"))), rows = "endpoint", cols = "analysis",
+            file = "forestplot")
+```

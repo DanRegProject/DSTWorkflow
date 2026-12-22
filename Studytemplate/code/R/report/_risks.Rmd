@@ -1,0 +1,17 @@
+# Cumulative incidence
+
+```{r risks}
+ci_d <- gen_cuminc(d, endp_d, by = setting("exposure"))                       # Kaplan-Meier
+ci   <- gen_cuminc(d, endp, compete = endp_d, by = setting("exposure"))       # Aalen-Johansen
+cuminc <- dplyr::bind_rows(ci_d, ci)
+report(cuminc)
+store_results(cuminc = cuminc)
+```
+
+```{r riskplot, fig.height = 6, fig.cap = "Cumulative incidence by exposure (Aalen-Johansen, death as competing event). Curves are smoothed (DST rule); numbers at risk below 5 are masked."}
+plot_cuminc(ci, risk_table = TRUE, legend_title = setting("exposure"), file = "cuminc", height = 12)
+```
+
+```{r deathplot, fig.cap = "All-cause death (1 - Kaplan-Meier)."}
+plot_cuminc(ci_d, ci_band = TRUE, risk_table = TRUE, file = "cuminc_death", height = 12)
+```

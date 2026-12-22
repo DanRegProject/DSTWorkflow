@@ -4,7 +4,7 @@
 # Setup:
 #
 # 1. Set `files`, `skip` and `output_dir` under "Configuration" below.
-# 2. Run `targets::tar_make()` (in the same directory) in master.R to convert
+# 2. Run `targets::tar_make()` (in the same directory, done by master.R) to convert
 #    registers to Parquet.
 #
 # Note: on every `tar_make()` call, the output directory is cleared and all
@@ -63,7 +63,7 @@ tar_option_set(
 
 # Pipeline ---------------------------------------------------------------------
 
-list(
+c(list(
   tar_target(
     name = sas_paths,
     command = config$sas_paths
@@ -94,8 +94,10 @@ list(
     # target up-to-date and skip it despite the output directory having been
     # cleaned.
     cue = tar_cue(mode = "always")
-  ),
-  tar_quarto(
+  )),
+  # Conversion log (pdf) - only if the Quarto file from fastreg::use_template()
+  # is present (and Quarto is installed)
+  if (file.exists("conversion-log.qmd")) list(tar_quarto(
     name = log,
     path = "conversion-log.qmd",
     output_file = glue::glue(
@@ -103,5 +105,5 @@ list(
       format(Sys.time(), "%d%m%y-%H%M%S"),
       ".pdf"
     )
-  )
+  ))
 )

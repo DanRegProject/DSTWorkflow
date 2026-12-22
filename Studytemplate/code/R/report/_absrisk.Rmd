@@ -1,0 +1,22 @@
+# Absolute risks
+
+Absolute risks at `r paste(setting("fup"), collapse = ", ")` years estimated
+from pseudo-values (Aalen-Johansen with death as competing event; Kaplan-Meier
+for death) with generalized linear models and robust variance. Adjusted risks
+are standardized to the study population (g-computation), adjusted for:
+`r paste(adjust, collapse = ", ")`.
+
+```{r absrisk}
+rd <- dplyr::bind_rows(
+  gen_risk(d, endp, compete = endp_d),
+  gen_risk(d, endp_d),
+  gen_risk(d, endp, compete = endp_d, adjust = adjust),
+  gen_risk(d, endp_d, adjust = adjust)
+)
+report(rd)
+store_results(risk = rd)
+```
+
+```{r absriskplot, fig.height = 4, fig.cap = "Risk differences at the longest follow-up."}
+forest_plot(dplyr::filter(rd, fup == max(setting("fup"))), file = "forest_rd")
+```

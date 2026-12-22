@@ -7,8 +7,9 @@
 #   supplemental_data()        - tillægsdata til populationen (kør 1 gang)
 # ============================================================================
 
-# install if needed:
-# install.packages(c("DBI", "duckdb", "arrow", "dplyr", "tibble", "stringr", "rlang", "openxlsx"))
+# installér ved behov (03_analysis.R bruger desuden survival, ggplot2, knitr,
+# rmarkdown, prodlim, sandwich og patchwork):
+# install.packages(c("DBI", "duckdb", "arrow", "dplyr", "tibble", "stringr", "rlang", "tidyr", "openxlsx"))
 
 library(DBI)
 library(duckdb)
@@ -42,7 +43,8 @@ config$project_path   <- file.path(config$global_project_path, "projects", confi
 
 # mastercode og masterdata (parquet)
 config$macro_path     <- file.path(config$global_project_path, "Mastercode/R")
-config$parquet_path   <- "E:/ProjektDB/OPEN/Workdata/xxxxxx/Masterdata/Data/parquet/master"
+# masterdata = mappen med seneste trin fra masterdata/code/Parquetworkflow/master.R
+config$parquet_path   <- "E:/ProjektDB/OPEN/Workdata/xxxxxx/Masterdata/Data/parquet/master/step4"
 
 # lokale mapper (SAS: localworkdir, localfinaldir, localcodedir, locallogdir)
 config$local_work_dir  <- file.path(config$project_path, "tempdata/R")   # SAS: mydata
@@ -101,6 +103,21 @@ base <- list(
   LAB  = NULL,
   CAR  = NULL,
   PATO = NULL
+)
+
+# Matchet design (SAS: %riskSetMatch): basispopulationen er cases (første idate
+# pr. person), og der trækkes kontroller i risikosættet, matchet på køn og
+# fødselsår, i live og bosat i Danmark på indextidspunktet. Se
+# mastercode/R/help/risksetmatch.md.
+riskset <- list(
+  use           = FALSE,
+  n_controls    = 5,
+  dif_birthyear = 0,
+  match_vars    = NULL,      # fx "region" (skal findes i basepop og controls)
+  controls      = NULL,      # data frame med pnr for kontrolpuljen; NULL = hele populationen
+  crit          = NULL,      # fx "b.region <> 84" (a. = case, b. = kontrol)
+  timescale     = "age",     # "age" (som i SAS) eller "calendar"
+  seed          = 20261221   # fast seed giver samme udtræk ved genkørsel
 )
 
 # ============================================================================

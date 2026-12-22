@@ -1,0 +1,16 @@
+# Export
+
+The results needed for the paper's tables are written to a download file
+with counts below 5 masked, for export from the data environment:
+
+```{r export}
+# alle resultater fra de sektioner, der er med i rapporten
+res <- Filter(Negate(is.null), mget(c("t1_diag", "t1_medi", "rates", "cuminc", "hr", "rd"),
+                                    envir = environment(), ifnotfound = list(NULL)))
+exp_file <- do.call(export_results, c(res, list(
+  file = file.path(setting("outdir"), paste0(setting("name"), "_export.xlsx")),
+  few = max(setting("few"), 5),                 # downloadfilen er altid maskeret
+  figures = basename(list.files(setting("outdir"), pattern = "\\.png$")))))
+```
+
+File: `r basename(exp_file)` (sheets: `r paste(openxlsx::getSheetNames(exp_file), collapse = ", ")`).

@@ -1,0 +1,33 @@
+# Background
+
+Analysis report for the xxxxxx study (`r report_name`).
+
+This is an analysis report in process, and is to be considered as
+confidential and not for publication and distribution.
+`r if (setting("few") > 0) paste0("Counts below ", setting("few"), " are masked.")`
+
+## Population and inclusion criteria
+
+Inclusion from `r format(inclstart, "%d %b %Y")` to `r format(inclend, "%d %b %Y")`.
+End of follow-up: `r format(studyend, "%d %b %Y")`.
+
+Patients are included in the study by the first occurring ... (beskriv).
+
+## Endpoints
+
+```{r}
+report(data.frame(Endpoint = names(endpoints),
+                  Definition = vapply(endpoints, paste, "", collapse = ", ")))
+```
+
+Codes for diagnoses, procedures and medication are documented in
+`out/indicatorlist.xlsx` (from 00_config.R).
+
+## Methods
+
+Events are reported as numbers of events and rates per `r setting("per")`
+person-years. Cumulative incidence of non-fatal events is estimated with the
+Aalen-Johansen estimator with death as competing event; Kaplan-Meier is used
+for all-cause death. Hazard ratios are estimated with Cox regression.
+
+The Danish Health Data Authority provided the data for this study.

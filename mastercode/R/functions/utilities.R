@@ -5,6 +5,13 @@
 # Replaces macroutilities.sas functionality.
 # ============================================================================
 
+# Packages: attached here, or used with pkg:: (arrow for parquet files,
+# openxlsx/writexl for Excel output). Install once with
+#   install.packages(c("tibble", "dplyr", "stringr", "rlang", "DBI", "duckdb", "arrow", "openxlsx"))
+for (.p in c("arrow")) if (!requireNamespace(.p, quietly = TRUE))
+  warning("Package '", .p, "' is not installed - needed to read/write parquet files.")
+rm(.p)
+
 library(tibble)
 library(dplyr)
 library(stringr)
@@ -34,10 +41,10 @@ initialize_log <- function(log_dir, filename, option = "new") {
   .GlobalEnv$current_log_file <- log_file
   .GlobalEnv$log_active <- TRUE
   
-  cat("\n" %+% strrep("=", 80) %+% "\n")
+  cat("\n", strrep("=", 80), "\n", sep = "")
   cat("LOG FILE: ", log_file, "\n")
   cat("Started: ", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "\n")
-  cat(strrep("=", 80) %+% "\n\n")
+  cat(strrep("=", 80), "\n\n", sep = "")
   
   invisible(log_file)
 }
@@ -92,9 +99,8 @@ timer <- function(timer_name, action = "start") {
 # VECTOR AND STRING UTILITIES
 # ============================================================================
 
-# Hjælper til at lave en vektor ud af input, som kan være:
-# - én streng: "LPR PRIV PSYK LPR3"
-# - eller vektor: c("LPR","PRIV","PSYK","LPR3"), også c("LPR PRIV", "PSYK")
+# Vector from input given as one string "LPR PRIV PSYK LPR3", as a vector
+# c("LPR","PRIV","PSYK","LPR3") or mixed c("LPR PRIV", "PSYK"); unique, no empty values
 normalize_vec <- function(x) {
   if (length(x) == 0) return(character())
   v <- unlist(str_split(as.character(x), "\\s+"))
@@ -107,7 +113,7 @@ check_len <- function(x, name, n_src) {
   if (!(length(x) == 1L || length(x) == n_src)) {
     stop(
       sprintf(
-        "%s har længde %d, men source har længde %d. Brug samme længde som source.",
+        "%s has length %d, but source has length %d. Give one value or one per source.",
         name, length(x), n_src
       )
     )
@@ -121,146 +127,9 @@ to_num_or_na <- function(x) {
   as.numeric(x)
 }
 
-#' String concatenation operator
-`%+%` <- function(x, y) {
-  paste0(x, y)
-}
-
-#' Check if string is empty or NULL
+#' Check if string is empty or NULL (used by get_data_sasport.R)
 is_empty <- function(x) {
   is.null(x) || length(x) == 0 || (is.character(x) && x == "")
-}
-
-#' Expand code patterns (e.g., "DA" matches "DA666", "DA667")
-#' @param code_pattern Pattern to match (e.g., "DA")
-#' @param code_list Full list of codes
-#' @return Codes matching pattern
-match_code_pattern <- function(code_pattern, code_list) {
-  
-  if (is_empty(code_pattern)) return(character(0))
-  
-  # Use grepl for prefix matching
-  matched <- code_list[grepl(paste0("^" %+% code_pattern), code_list, ignore.case = TRUE)]
-  
-  return(matched)
-}
-
-# ============================================================================
-# FILE AND DATA UTILITIES
-# ============================================================================
-
-#' Read SAS dataset
-#' @param path Path to .sas7bdat file
-#' @return data.table
-read_sas_file <- function(path) {
-  
-  if (!file.exists(path)) {
-    log_message(paste("File not found:", path), "ERROR")
-    return(NULL)
-  }
-  
-  tryCatch({
-    dt <- as.data.table(read_sas(path))
-    log_message(paste("Loaded:", basename(path), "(", nrow(dt), "rows, ", 
-                      ncol(dt), "cols)"), "INFO")
-    return(dt)
-  }, error = function(e) {
-    log_message(paste("Error reading file:", path, "-", e$message), "ERROR")
-    return(NULL)
-  })
-}
-
-#' Find year-specific dataset files
-#' @param base_path Path to data directory
-#' @param pattern Base filename pattern (e.g., "LPR_")
-#' @param years Vector of years to search for
-#' @return Named list of file paths
-find_year_files <- function(base_path, pattern, years) {
-  
-  file_list <- list()
-  
-  for (year in years) {
-    # Try different naming conventions
-    filename_patterns <- c(
-      paste0(pattern, year, ".sas7bdat"),
-      paste0(pattern, "_", year, ".sas7bdat"),
-      paste0(toupper(pattern), year, ".sas7bdat")
-    )
-    
-    for (pattern_try in filename_patterns) {
-      filepath <- file.path(base_path, pattern_try)
-      if (file.exists(filepath)) {
-        file_list[[as.character(year)]] <- filepath
-        break
-      }
-    }
-  }
-  
-  if (length(file_list) == 0) {
-    log_message(paste("No files found matching pattern:", pattern), "WARNING")
-  } else {
-    log_message(paste("Found", length(file_list), "year-specific files for", pattern), "INFO")
-  }
-  
-  return(file_list)
-}
-
-#' Safe column selection
-#' @param dt data.table
-#' @param cols Vector of column names to select
-#' @return data.table with only existing columns
-select_existing_cols <- function(dt, cols) {
-  
-  existing <- cols[cols %in% names(dt)]
-  missing <- cols[!cols %in% names(dt)]
-  
-  if (length(missing) > 0) {
-    log_message(paste("Columns not found:", paste(missing, collapse = ", ")), "WARNING")
-  }
-  
-  if (length(existing) == 0) {
-    log_message("No columns to select", "WARNING")
-    return(dt[, .SD][0])  # Return empty data.table with same structure
-  }
-  
-  return(dt[, ..existing])
-}
-
-#' Validate required columns in dataset
-#' @param dt data.table
-#' @param required_cols Vector of required column names
-#' @return Logical TRUE if valid, FALSE otherwise
-validate_columns <- function(dt, required_cols) {
-  
-  missing <- required_cols[!required_cols %in% names(dt)]
-  
-  if (length(missing) > 0) {
-    log_message(paste("Missing required columns:", paste(missing, collapse = ", ")), "ERROR")
-    return(FALSE)
-  }
-  
-  return(TRUE)
-}
-
-#' Check for duplicate rows
-#' @param dt data.table
-#' @param by_cols Columns to check duplicates by
-#' @return Number of duplicates
-count_duplicates <- function(dt, by_cols) {
-  
-  if (!all(by_cols %in% names(dt))) {
-    log_message("Some 'by' columns not found", "WARNING")
-    return(NA)
-  }
-  
-  dup_count <- sum(duplicated(dt, by = by_cols))
-  
-  if (dup_count > 0) {
-    log_message(paste("Found", dup_count, "duplicates by columns:", 
-                      paste(by_cols, collapse = ", ")), "WARNING")
-  }
-  
-  return(dup_count)
 }
 
 # ============================================================================
@@ -299,19 +168,6 @@ find_rows_in_source <- function(
     max_rows   = NA,
     conn       = NULL
 ) {
-  # -- Defaults for quick testing ----------------------------------------
-  # type       <- "lmdb"
-  # datasource <- "LMDB"
-  # indicator  <- "ace"
-  # select     <- NULL
-  # in_data    <- NULL
-  # from_date  <- NULL
-  # to_date    <- NULL
-  # icd8       <- FALSE
-  # max_rows   <- NA
-  # conn       <- duck_conn
-  # ----------------------------------------------------------------------
-
   indicator <- unique(toupper(normalize_vec(indicator)))
   indis <- lapply(indicator, function(ind) get_indicator(type, ind))
   names(indis) <- indicator
@@ -347,7 +203,7 @@ find_rows_in_source <- function(
   select_all <- FALSE
   select <- unique(c(unlist(ds$select), normalize_vec(select)))
 
-  # Detect wildcard (SAS: a.* b.* c.* [1]) - also when nothing is specified
+  # Detect wildcard (SAS: a.* b.* c.*) - also when nothing is specified
   if (length(select) == 0L || "*" %in% select) {
     select_all <- TRUE
   } else {
@@ -394,7 +250,7 @@ find_rows_in_source <- function(
   .is_in <- function(x, cols) toupper(x) %in% toupper(cols)
 
   # -- 5. Build SELECT list with SQL aliases for overlapping columns -----
-  #    Mirrors the SAS rename= logic [1]; the duplicate key from b/c is dropped.
+  #    Mirrors the SAS rename= logic; the duplicate key from b/c is dropped.
 
   # 5a. Columns from table A (key table)
   sel_a <- .requested(cols_a)
@@ -460,7 +316,7 @@ find_rows_in_source <- function(
   # -- 7. WHERE clause (all in SQL) --------------------------------------
   where_parts <- character(0)
 
-  # 7a. Code prefix filter  (SAS: upcase(code) LIKE 'VAL%' [1])
+  # 7a. Code prefix filter  (SAS: upcase(code) LIKE 'VAL%')
   #     All prefixes of all indicators (ICD-10 and optional ICD-8) are OR'ed
   #     as a fast pre-filter; the code map then tags each row with the
   #     indicator(s) it belongs to.
@@ -478,7 +334,7 @@ find_rows_in_source <- function(
     ind_expr  <- "m.indicator"
   }
 
-  # 7b. Date range  (SAS: datepart(date) between &fromdate and &todate [1])
+  # 7b. Date range  (SAS: datepart(date) between &fromdate and &todate)
   if ((!is.null(from_date) || !is.null(to_date)) && !is.null(date_col)) {
     date_alias <- .alias_of(date_col)
     if (is.null(date_alias))
@@ -496,7 +352,7 @@ find_rows_in_source <- function(
     }
   }
 
-  # 7c. in_data semi-join  (SAS: pnr NOT IN (SELECT ...) [1])
+  # 7c. in_data semi-join  (SAS: pnr NOT IN (SELECT ...))
   #     Implemented as EXISTS subquery for performance.
   use_in_data <- !is.null(in_data) && nrow(in_data) > 0
   if (use_in_data) {
@@ -515,7 +371,6 @@ find_rows_in_source <- function(
                      else paste0("(", .crit_to_sql(crit), ")"))
   }
 
-  where_clause <- ""
   where_clause <- if (length(where_parts) > 0)
     paste0("WHERE ", paste(where_parts, collapse = " AND "))
 
@@ -840,14 +695,14 @@ find_rows_in_source <- function(
 # INTERNAL: indicator_overview()
 # ============================================================================
 
-# Hjælpefunktion: skriv oversigten til Excel
+# Write the indicator overview to Excel (one sheet with all, optionally one per type)
 write_indicator_xlsx <- function(out, file, by_type = TRUE) {
 
-  sheets <- list(Alle = out)
+  sheets <- list(All = out)
   if (by_type && dplyr::n_distinct(out$type) > 1L) {
     sheets <- c(sheets, split(out, out$type))
   }
-  # Excel tillader højst 31 tegn i arknavne
+  # Excel sheet names: at most 31 characters
   names(sheets) <- substr(names(sheets), 1, 31)
 
   if (requireNamespace("openxlsx", quietly = TRUE)) {
@@ -872,11 +727,84 @@ write_indicator_xlsx <- function(out, file, by_type = TRUE) {
   } else if (requireNamespace("writexl", quietly = TRUE)) {
     writexl::write_xlsx(lapply(sheets, as.data.frame), path = file)
   } else {
-    stop("Hverken openxlsx eller writexl er installeret.")
+    stop("Neither openxlsx nor writexl is installed.")
   }
 
-  message("Skrevet: ", normalizePath(file, mustWork = FALSE),
-          " (", nrow(out), " rækker, ", length(sheets), " ark)")
+  message("Written: ", normalizePath(file, mustWork = FALSE),
+          " (", nrow(out), " rows, ", length(sheets), " sheets)")
+}
+
+# ============================================================================
+# INTERNAL: trt_periods()
+# ============================================================================
+
+# Treatment periods from purchases sorted by key (pnr and drug) and eksd, one
+# purchase per key and day (SAS: data step with retain in %trtPeriods).
+# Dates are numeric (days). Returns list(row, start, end, nvisits, maxpack,
+# dailydose) with one element per period; row is the index of a purchase in
+# the period (for pnr, drug and index date).
+.trt_periods_core <- function(key, eksd, tabs, dose, type, tabs_per_day,
+                              std, mind, maxd, inclusion_days, slipdays, slipscale) {
+  n <- length(key)
+  o_row <- integer(n); o_start <- o_end <- o_nvis <- o_maxpack <- o_dd <- numeric(n)
+  k <- 0L
+  use_scale <- !is.na(slipscale)                 # SAS: min(slipdays, .) = slipdays
+  scale <- if (use_scale) slipscale / 100 else 0
+  first_v <- c(TRUE, key[-1L] != key[-n])
+  last_v  <- c(key[-1L] != key[-n], TRUE)
+  start <- end <- maxpack <- cumdose <- dd <- NA_real_
+  nvis <- 0
+  for (i in seq_len(n)) {
+    new_period <- first_v[i]
+    if (!new_period) {
+      g <- if (use_scale) min(slipdays, (end - start) * scale) else slipdays
+      if (end + g + 1 >= eksd[i]) {                             # continue period
+        nvis <- nvis + 1
+        if (type == 1) {
+          end <- floor(max(eksd[i], end) + tabs[i] / tabs_per_day)
+          maxpack <- tabs[i] / tabs_per_day + max(0, maxpack - (min(eksd[i], end) - start))
+        } else if (type == 2) {
+          cumdose <- cumdose + dose[i]
+          dd  <- min(maxd[i], max((cumdose - dose[i]) / (eksd[i] - start), mind[i]))
+          end <- floor(start + cumdose / dd)
+        } else {
+          end <- eksd[i] + inclusion_days
+        }
+      } else {                                                  # close period, start a new one
+        k <- k + 1L
+        o_row[k] <- i - 1L; o_start[k] <- start; o_end[k] <- floor(end + g)
+        o_nvis[k] <- nvis; o_maxpack[k] <- maxpack; o_dd[k] <- dd
+        new_period <- TRUE
+      }
+    }
+    if (new_period) {
+      nvis  <- 1
+      start <- eksd[i]
+      if (type == 1) {
+        end <- floor(start + tabs[i] / tabs_per_day); maxpack <- tabs[i] / tabs_per_day
+      } else if (type == 2) {
+        dd <- std[i]; end <- floor(start + dose[i] / dd); cumdose <- dose[i]
+      } else {
+        end <- start + inclusion_days
+      }
+    }
+    if (last_v[i]) {
+      g <- if (use_scale) min(slipdays, (end - start) * scale) else slipdays
+      k <- k + 1L
+      o_row[k] <- i; o_start[k] <- start; o_end[k] <- floor(end + g)
+      o_nvis[k] <- nvis; o_maxpack[k] <- maxpack; o_dd[k] <- dd
+    }
+  }
+  s <- seq_len(k)
+  list(row = o_row[s], start = o_start[s], end = o_end[s], nvisits = as.integer(o_nvis[s]),
+       maxpack = o_maxpack[s], dailydose = o_dd[s])
+}
+
+# Start/end variables of a period data frame: <pervar>start / <pervar>end
+.period_cols <- function(d, pervar) {
+  cols <- paste0(pervar, c("start", "end"))
+  if (!all(cols %in% names(d))) stop("Variables ", paste(cols, collapse = " and "), " not found.")
+  cols
 }
 
 cat("\n=== Utility functions loaded ===")

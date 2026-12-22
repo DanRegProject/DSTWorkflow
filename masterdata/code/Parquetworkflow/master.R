@@ -1,155 +1,69 @@
-# pipeline.R
-library(arrow)
+# ============================================================================
+# DST Workflow - masterdata, parquet-workflow (R)
+# master.R: danner masterdata i parquet-format (svarer til FullSASworkflow/master.sas)
+#
+#   Trin 1  SAS-rådata -> parquet (_targets.R, fastreg)          -> rawdata/
+#   Trin 2  standardiserede variabelnavne (step2_rename.R)       -> master/step2
+#   Trin 3  LPR2-tabeller i LPR3-struktur (step3_alignLPR2.R)     -> master/step3
+#   Trin 4  populations- og vandringsregister (step4_population.R) -> master/step4
+#
+# Hvert trin skriver alle tabeller til sin egen mappe, så det seneste trin
+# indeholder de samlede masterdata. Studierne peger på den mappe med
+# options(dst_parquet_path = ...) (config$parquet_path i 00_config.R).
+# ============================================================================
+
 library(dplyr)
-library(tidyverse)
-library(fastreg)
-library(stringr)
 
-# Configuration
-project_path <- "e:/projektdb/OPEN/workdata/710211/masterdata"
-raw_path     <- file.path(paste0(project_path, "/data/parquet/rawdata"))
-master_path  <- file.path(paste0(project_path, "/data/parquet/master"))
+# Konfiguration
+project_path <- "E:/ProjektDB/OPEN/Workdata/xxxxxx/Masterdata"    # erstat
+raw_path     <- file.path(project_path, "Data/parquet/rawdata")    # = output_dir i _targets.R
+master_path  <- file.path(project_path, "Data/parquet/master")
 
-setwd(paste0(project_path,"/code"))
+code_path    <- file.path(project_path, "code/Parquetworkflow")    # mappen med disse filer
+setwd(code_path)
 
-# Step 1.1 Copy SAS rawdata to parquet workdata
+step_dirs <- lapply(1:6, function(i) file.path(master_path, paste0("step", i)))
+invisible(lapply(step_dirs, dir.create, recursive = TRUE, showWarnings = FALSE))
 
-# tar_make() executes _targets.R which converts sas files in Rawdata to parquet files in workdata.
-# edit _targets.R config part to include new rawdata folders
-# Note _targets.R is self-contained and does not have access to this environment
+# ----------------------------------------------------------------------------
+# Trin 1: SAS-rådata til parquet
+# ----------------------------------------------------------------------------
+# targets::tar_make() kører _targets.R, som konverterer SAS-filerne til parquet
+# i raw_path. Ret konfigurationen i _targets.R ved nye rådatamapper.
+# _targets.R er selvstændig og har ikke adgang til objekterne her.
 targets::tar_make()
 
-
-step_dirs    <- purrr::map(seq(1,6), function(i) {
-  file.path(master_path, paste0("step", i))
-})
-
-# Sikre output-folders
-purrr::map(step_dirs, dir.create, recursive = TRUE, showWarnings = FALSE)
-
-# Step 1.2: Standardize all raw-data
-'
-datasets <- c("population", "studiepopulation", "akm", "bef",
-              "lmdb", "lpr_adm", "lpr_bes", "lpr_diag", "lpr_sksopr",
-              "lpr_sksube", "priv_adm", "priv_diag", "priv_sksopr",
-              "priv_sksube", "psyk_adm", "psyk_diag",
-              "lpr_f_diagnoser", "lpr_f_kontakter", "lpr_f_forloeb",
-              "lpr_f_helbredsforloeb", "lpr_f_forloebsmarkoerer",
-              "lpr_f_resultater", "lpr_f_procedurer_andre",
-              "lpr_f_procedurer_kirurgi", "lpr_f_organisationer",
-              "uddf", "vnds", "sssy", "sysi", "dod2024")
-'
-'                                        # erstattes med dir af parquet folderen
-source("step2_1_standardize.R")
-# @param raw_dir  Sti til raw-parquet-filer
-# @param out_dir  Sti til output-parquet
-# @param head     Prefix (f.eks. "lpr_adm", "lmdb")
-# @param pnr_var  Navn p? pnr-variabel (default "pnr")
-# @param keep     Optional liste af variable at bevare
-
-datasets<-dir(path=raw_path)
-
-for (head in datasets) {
-  if(head=="fctrekvisition")           step1_2_standardize(raw_path, step_dirs[[1]], head, pnr_var="cprnummer")
-  else if(head=="indberetningmedpris") step1_2_standardize(raw_path, step_dirs[[1]], head, pnr_var="v_cpr")
-  else if(head=="lab_dm_forsker")      step1_2_standardize(raw_path, step_dirs[[1]], head, pnr_var="patient_cpr")
-  else if(head=="tumor_aarlig")        step1_2_standardize(raw_path, step_dirs[[1]], head, pnr_var="cprnummer")
-  else                               step1_2_standardize(raw_path, step_dirs[[1]], head)
-}
-'
-source("step2_1_rename.R")
-# include object renames which specifies all variables to rename
-'
-datasets<-fs::dir_ls(c(raw_path), regexp = glue::glue(".*/part-.*\\.parquet$"),
-                     recurse = TRUE, fail = FALSE, type = "file")
-'
-datasets<-fs::dir_ls(c(raw_path),
-                     recurse = FALSE, fail = FALSE, type = "dir")
-#step2_1_rename(datasets[1], "rawdata2", renames)
-
-for (head in datasets[1:43]) {
-  cat("\n",head,"\n")
-    step2_1_rename(head, "rawdata2", renames,listnames=TRUE)
-}
-step2_1_rename(datasets[which(grepl("dbcg_master_clean", datasets, fixed = TRUE))], "rawdata2", renames,
-               listnames=TRUE, yearvar="dato_operation_biopsi",
-               yearfun= ~ as.integer(as.character(.) |> substring(7, 11)))
-step2_1_rename(datasets[which(grepl("indberetningmedpris", datasets, fixed = TRUE))], "rawdata2", renames,
-               listnames=TRUE, yearvar="d_ord_start",
-               yearfun = ~ as.integer(format(as.POSIXct(., origin = "1970-01-01"), "%Y")))
-step2_1_rename(datasets[which(grepl("lab_dm_forsker", datasets, fixed = TRUE))], "rawdata2", renames,
-               listnames=TRUE, yearvar="samplingdate",
-               yearfun = ~ as.integer(format(as.Date(., origin = "1970-01-01"), "%Y")))
-step2_1_rename(datasets[which(grepl("tumor_aarlig", datasets, fixed = TRUE))], "rawdata2", renames,
-               listnames=TRUE, yearvar="diagnosedato",
-               yearfun = ~ as.integer(format(as.Date(., origin = "1970-01-01"), "%Y")))
-
-for (head in datasets[1:43]) {
-  cat("\n",head,"\n")
-  if(any(grepl("dbcg_master_clean", head, fixed = TRUE)))  step2_1_rename(head, "rawdata2", renames,
-                                                                         yearvar="dato_operation_biopsi",
-                                                                         yearfun= ~ as.integer(as.character(.) |> substring(7, 11)))
-  else if(any(grepl("indberetningmedpris", head, fixed = TRUE))) step2_1_rename(head, "rawdata2", renames,
-                                                                               yearvar="ord_start",
-                                                                               yearfun = ~ as.integer(format(as.POSIXct(., origin = "1970-01-01"), "%Y")))
-  else if(any(grepl("lab_dm_forsker", head, fixed = TRUE)))      step2_1_rename(head, "rawdata2", renames,
-                                                                               yearvar="samplingdate",
-                                                                               yearfun = ~ as.integer(format(as.Date(., origin = "1970-01-01"), "%Y")))
-  else if(any(grepl("tumor_aarlig", head, fixed = TRUE)))        step2_1_rename(head, "rawdata2", renames,
-                                                                               yearvar="diagnosedato",
-                                                                               yearfun = ~ as.integer(format(as.Date(., origin = "1970-01-01"), "%Y")))
-  else step2_1_rename(head, "rawdata2", renames)
+# ----------------------------------------------------------------------------
+# Trin 2: Standardiser variabelnavne (renames er defineret i step2_rename.R)
+# ----------------------------------------------------------------------------
+source("step2_rename.R", encoding = "UTF-8")
+datasets <- fs::dir_ls(raw_path, recurse = FALSE, fail = FALSE, type = "dir")
+for (ds in datasets) {
+  cat("\n", ds, "\n")
+  step2_rename(ds, step_dirs[[2]], renames)
 }
 
-'# Trin 2.2: Ensret variable
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "lpr_adm",     lpr2_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "lpr_diag",    lpr2_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "priv_adm",    lpr2_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "priv_diag",   lpr2_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "psyk_",       lpr2_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "lpr_sksopr",  lpr2_oprube_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "lpr_sksube",  lpr2_oprube_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "priv_sksopr", lpr2_oprube_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "priv_sksube", lpr2_oprube_renames)
-step2_2_rename(step_dirs[[1]], step_dirs[[2]], "lpr_f_",      lpr3_renames)
-# ... (alle datasets)
-'
-# Trin 2.2: LPR2-strukturer
-source("step2_2_alignLPR2.R")
-raw_path     <- file.path(paste0(project_path, "/data/parquet/rawdata2"))
-raw_path2     <- file.path(paste0(project_path, "/data/parquet/rawdata3"))
-step2_2_dispatch <- function(input_dir, output_dir, head) {
-  files <- fs::dir_ls(c(input_dir), regexp = glue::glue(".*/part-.*\\.parquet$"),
-                      recurse = TRUE, fail = FALSE, type = "file")
+# ----------------------------------------------------------------------------
+# Trin 3: LPR2-strukturer som LPR3 (svarer til de 11 %ensretlpr2-kald i SAS)
+# ----------------------------------------------------------------------------
+# copy_other = TRUE: øvrige tabeller kopieres med, så step3 indeholder alle tabeller
+source("step3_alignLPR2.R", encoding = "UTF-8")
+step3_alignLPR2(input_dir = step_dirs[[2]], output_dir = step_dirs[[3]], copy_other = TRUE)
 
-  for (f in files) {
-    out_f <- file.path(output_dir, basename(f))
+# ----------------------------------------------------------------------------
+# Trin 4: Populations- og vandringsregister (population.parquet, vandringer.parquet)
+# ----------------------------------------------------------------------------
+# Tjek navnene på dødsregister og vandringer! Populationen dannes ud fra BEF og
+# dødsregistret; findes BEF ikke, angives studiepopulationen med pop = "...".
+source("step4_population.R", encoding = "UTF-8")
+step4_population(input_dir  = step_dirs[[3]], output_dir = step_dirs[[4]],
+                 dod        = "dod",
+                 vandringer = "vnds",
+                 copy_other = TRUE)
 
-    if (grepl("ADM", head, ignore.case = TRUE)) {
-      step2_2_adm(f, out_f)
-    } else if (grepl("DIAG", head, ignore.case = TRUE)) {
-      step2_2_diag(f, out_f)
-    } else if (grepl("OPR|SKSUBE", head, ignore.case = TRUE)) {
-      step2_2_opr(f, out_f)
-    }
-  }
-}
+# Senere trin (endnu ikke porteret fra SAS): nøgler, afdelingstype (trin 5),
+# multimorbiditetsregister (beregnes i stedet ved behov med multico_score()).
 
-# Kald - svarer til de 11 %ensretlpr2-kald i SAS [3]
-for (h in c("lpr_adm", "lpr_diag", "lpr_sksopr", "lpr_sksube",
-            "priv_adm", "priv_diag", "priv_sksopr", "priv_sksube",
-            "psyk_adm", "psyk_diag")) {
-  step2_2_dispatch(raw_path, raw_path2, h)
-}
-
-
-# Trin 2.3: �rsopdeling
-step2_3_split_years(...)
-
-# Trin 3: N�gler (optionelt)
-# Trin 4: Populationsregister
-step4_population(...)
-# Trin 5: Risikoscores
-# Trin 6: Afdelingstype
-
-message("Pipeline f�rdig - data klar i ", step_dirs[[6]])
+final_dir <- step_dirs[[4]]    # seneste trin = masterdata til studierne
+message("Masterdata klar i ", final_dir,
+        "\nBrug i studierne: options(dst_parquet_path = \"", final_dir, "\")")

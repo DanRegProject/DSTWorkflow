@@ -27,7 +27,7 @@ Convention: diagnosis codes are written with the prefix `D` and in upper case
 add_indicator(
   type,
   name,
-  short_txt,
+  short_txt = "",
   code,
   icd8  = NULL,
   w     = NA,
@@ -44,7 +44,7 @@ add_indicator(
 |-----------|-------------|
 | **type** | Datasource type (`head` in `add_datasource()`), e.g. `"DIAG"`, `"LMDB"`; or `"CPR"`, `"OTH"`, `"LINK"` for score definitions. Stored in upper case. |
 | **name** | Indicator name; stored in upper case. Components of a score are named `<score>1`, `<score>2`, ... |
-| **short_txt** | Short description; used as label in `multico_score()` and in `indicator_overview()`. |
+| **short_txt** | Short description (optional); used as label in `multico_score()` and in `indicator_overview()`. |
 | **code** | Codes as prefixes, e.g. `"DI63 DI64"`. Use `"empty"` (or `""`) when there are no codes (`CPR`, `OTH`, `LINK`). |
 | **icd8** | Optional ICD-8 codes, used when `get_data(icd8 = TRUE)`. |
 | **w** | Weight in a score. `NA`: helper component, contributes 0. |

@@ -50,10 +50,24 @@ initial_data_collection <- function() {
   basepop <- bind_rows(basepop) %>% arrange(pnr, idate)
   mypop   <- distinct(basepop, pnr)
 
+  # Matchet design: kontroller trækkes i risikosættet for hver case
+  # (første idate pr. person), og mypop udvides med kontrollerne
+  if (isTRUE(riskset$use)) {
+    cases <- basepop %>% group_by(pnr) %>% summarise(idate = min(idate), .groups = "drop")
+    matchpop <- risksetmatch(cases, "idate",
+                             controls      = riskset$controls,
+                             n_controls    = riskset$n_controls,
+                             dif_birthyear = riskset$dif_birthyear,
+                             match_vars    = riskset$match_vars,
+                             crit          = riskset$crit,
+                             timescale     = riskset$timescale,
+                             seed          = riskset$seed)
+    save_data(list(matchpop = matchpop))
+    mypop <- distinct(matchpop, pnr = pnr_control)
+  }
+
   save_data(list(basepop = basepop, mypop = mypop))
 
-  # Ved matchet design (riskSetMatch) dannes mypop her ud fra basepop med
-  # indexdato idate, inden supplemental_data() køres.
 
   log_message(sprintf("Basispopulation: %d personer", nrow(mypop)))
   timer("queryinit", "end")

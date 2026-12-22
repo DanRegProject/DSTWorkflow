@@ -10,17 +10,24 @@ indicators <- tibble::tibble(
   type      = character(),
   name      = character(),
   short_txt = character(),
-  codes     = list(),      # listekolonne, fx c("DI48","DE10",...)
-  icd8      = list(),      # listekolonne, hvis relevant (ellers NULL/NA)
-  w         = numeric(),      # evt. vinduer
-  wdays     = numeric(),
+  codes     = list(),      # list column, e.g. c("DI48","DE10",...)
+  icd8      = list(),      # list column, ICD-8 codes if relevant
+  w         = numeric(),   # weight in scores (multico_score)
+  wdays     = numeric(),   # window in days before the index date (multico_score)
   crit      = character()
 )
 
+#' Define (or redefine) an indicator (SAS: %IndicatorDef)
+#'
+#' type is the datasource head (DIAG, LMDB, ...) or CPR/OTH/LINK for score
+#' definitions; codes are prefixes, given as "DI48 DE10" or a vector. Type,
+#' name and codes are stored in upper case. A definition with an existing
+#' type and name replaces the old one (e.g. local definitions after common.R).
+#' @return The new row of 'indicators' (invisibly).
 add_indicator <- function(
     type,
     name,
-    short_txt,
+    short_txt = "",
     code,
     icd8   = NULL,
     w      = NA,
@@ -28,14 +35,13 @@ add_indicator <- function(
     crit   = ""
 ) {
   if (missing(type) || missing(name) || missing(code)) {
-    stop("type, name og code skal angives")
+    stop("add_indicator: type, name and code must be given (code = \"\" for none).")
   }
  
   code_vec <- normalize_vec(code)
   icd8_vec <- normalize_vec(icd8)
   
-  # w/wdays: konverter til numeric, NA hvis tom/ikke tal
-  
+  # w/wdays as numeric, NA if empty
   w_num     <- to_num_or_na(w)
   wdays_num <- to_num_or_na(wdays)
   
@@ -50,7 +56,7 @@ add_indicator <- function(
     crit      = as.character(crit)
   )
   
-  # overskriv eksisterende (samme type+name) som SAS-makroerne gør
+  # replace an existing definition (same type and name), as the SAS macros do
   existing_idx <- which(indicators$type == toupper(type) & indicators$name == toupper(name))
   if (length(existing_idx) > 0) {
     indicators <<- dplyr::bind_rows(

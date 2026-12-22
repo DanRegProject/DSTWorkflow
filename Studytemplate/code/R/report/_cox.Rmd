@@ -1,0 +1,11 @@
+# Cox regression
+
+Hazard ratios versus `r setting("ref")`. Adjusted for: `r paste(adjust, collapse = ", ")`.
+
+```{r cox}
+hr_crude <- gen_hr(d, c(endp, endp_d), ph_test = TRUE)
+hr_adj   <- gen_hr(d, c(endp, endp_d), adjust = adjust)
+hr <- dplyr::bind_rows(hr_crude, hr_adj)
+report(hr)
+store_results(hr = hr)
+```

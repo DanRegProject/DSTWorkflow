@@ -1,151 +1,130 @@
-#' Trin 2.1: Standardiser variabelnavne
+#' ============================================================================
+#' Trin 2: Standardiser variabelnavne (svarer til 2_1-EnsretVariable.sas)
+#'
+#'  - fjerner præfikserne C_/D_/V_ (store og små bogstaver)
+#'  - omdøber variable efter 'renames'; der slås op på både det oprindelige navn
+#'    (fx v_cpr) og navnet uden præfiks (fx recnum)
+#'  - hive-partitioner (fx year=2010/, inkl. __HIVE_DEFAULT_PARTITION__)
+#'    bevares, og data skrives uden at blive læst ind i hukommelsen
+#'  - datasæt uden ændringer kopieres uændret (copy_unchanged = TRUE), så
+#'    output-mappen indeholder alle tabeller til næste trin
+#'
+#' Brug (master.R):
+#'   source("step2_rename.R")
+#'   for (ds in datasets) step2_rename(ds, step_dirs[[2]], renames)
+#' ============================================================================
 
-step2_1_rename <- function(file,
-                           renames,
-                           log_file = "step2_rename.log",
-                           listnames=FALSE) {
-  # ==================================================================
+#' Standardiser variabelnavne i ét datasæt
+#'
+#' @param input_path     Datasætmappe (fx .../rawdata/lpr_adm).
+#' @param output_dir     Mappe hvor datasættet skrives (output_dir/<datasætnavn>).
+#' @param renames        Navngiven vektor: gammelt navn = nyt navn.
+#' @param log_file       Logfil (tilføjes).
+#' @param copy_unchanged TRUE: datasæt uden ændringer kopieres til output_dir.
+step2_rename <- function(input_path,
+                         output_dir,
+                         renames,
+                         log_file = "step2_rename.log",
+                         copy_unchanged = TRUE) {
+  # ------------------------------------------------------------------
   # Hjælp: append én linje til logfilen
-  # ==================================================================
+  # ------------------------------------------------------------------
   .log <- function(msg) {
-    line <- paste0(format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "  ", msg, "\n")
-    con  <- file(log_file, open = "a")   # "a" = append, opretter hvis ny
-    on.exit(close(con), add = TRUE)
-    writeLines(line, con)
+    cat(format(Sys.time(), "%Y-%m-%d %H:%M:%S"), "  ", msg, "\n", sep = "",
+        file = log_file, append = TRUE)
   }
 
-  # ------------------------------------------------------------------
-  # 1) Læs kun skema (søjlenavne) - ingen data-ladning
-  # ------------------------------------------------------------------
-  #ds        <- arrow::open_dataset(as.character(file), format = "parquet")
-  #ds        <- fastreg::read_parquet_dataset(as.character(file))
+  input_path  <- as.character(input_path)
+  output_path <- file.path(output_dir, basename(input_path))
 
-  open_lazy <- function(path) {
-    # Detekter __HIVE_DEFAULT_PARTITION__ (eller lignende tomme partitioner)
-    subdirs <- list.dirs(path, recursive = FALSE, full.names = FALSE)
-    has_default_partition <- any(grepl("__HIVE_DEFAULT_PARTITION__", subdirs, fixed = TRUE))
-
-    if (has_default_partition) {
-      cat(
-        "\nHive default partition opdaget - læser Parquet-filer direkte (uden hive-inference)."
-        )
-      pq_files <- list.files(
-        path,
-        pattern   = "\\.parquet$",
-        recursive = TRUE,
-        full.names = TRUE
-      )
-      if (length(pq_files) == 0) {
-        stop("Ingen .parquet-filer fundet i: ", path)
-      }
-      # open_dataset accepterer en character vector af filer → ingen hive-inference
-      arrow::open_dataset(pq_files, format = "parquet")
-    } else {
-      # Normal vej: mappe med veldefinerede year=2023/ osv.
-      arrow::open_dataset(path, format = "parquet")
-    }
+  # ------------------------------------------------------------------
+  # 1) Åbn lazy - kun skema, ingen data-ladning
+  # ------------------------------------------------------------------
+  # Partitioner læses som tekst, så __HIVE_DEFAULT_PARTITION__ bliver NA i
+  # stedet for at give fejl ved typegætning, og year bevares som kolonne.
+  part_keys <- .hive_keys(input_path)
+  ds <- if (length(part_keys) > 0) {
+    arrow::open_dataset(
+      input_path, format = "parquet",
+      partitioning = do.call(arrow::hive_partition,
+                             stats::setNames(rep(list(arrow::utf8()), length(part_keys)), part_keys))
+    )
+  } else {
+    arrow::open_dataset(input_path, format = "parquet")
   }
-  ds <- open_lazy(file)
 
   col_names <- names(ds$schema)
-  # 1a) Er der kolonner der starter med C_/c_/D_/d_/V_/v_ ?
-  prefix_cols <- col_names[grepl("^(C_|c_|D_|d_|V_|v_)", col_names)]
-  needs_prefix_strip <- length(prefix_cols) > 0
-
-  # 1b) Slår noget i renames på en eksisterende kolonne ?
-  rename_hits <- names(renames)[names(renames) %in% col_names]
-  needs_rename <- length(rename_hits) > 0
-  any_change <- needs_prefix_strip || needs_rename
+  new_names <- step2_new_names(col_names, renames, keep = part_keys)
+  changed   <- col_names != new_names
 
   # ------------------------------------------------------------------
   # 2) Ingen ændringer
   # ------------------------------------------------------------------
-  if (!any_change) {
-      .log(paste0("SKIP   | input: ", file,
-                  " | no changes needed, output == input"))
-      return(invisible(NULL))
-  }
-
-  # ------------------------------------------------------------------
-  # 3) Der ER ændringer → læs, transformér, skriv
-  # ------------------------------------------------------------------
-  #ds <- fastreg::read_parquet_file(file)
-
-  if (any_change) {
-    pipe <- ds
-
-  # 3a) Strip C_/D_/V_ prefixes
-  if (needs_prefix_strip) {
-    pipe <- dplyr::rename_with(pipe,
-        .f   = ~ gsub("^(C_|c_|D_|d_|V_|v_)", "", .x),
-        .cols = dplyr::starts_with(c("C_", "c_", "D_", "d_", "V_", "v_"))
-      )
-    dupes <- colnames(pipe)[duplicated(colnames(pipe))]
-    if (length(dupes) > 0) {
-      warning("Navnekollisioner efter C_/D_/V_-strip: ",
-              paste(dupes, collapse = ", "))
+  if (!any(changed)) {
+    if (copy_unchanged) {
+      if (fs::dir_exists(output_path)) fs::dir_delete(output_path)
+      fs::dir_copy(input_path, output_path)
+      .log(paste0("COPY   | input: ", input_path, " | output: ", output_path,
+                  " | no changes needed"))
+    } else {
+      .log(paste0("SKIP   | input: ", input_path, " | no changes needed"))
     }
+    return(invisible(output_path))
   }
 
-  # 3b) Eksplicitte renames
-  if (needs_rename) {
-    applicable  <- renames[names(renames) %in% colnames(pipe)]
-    rename_args <- setNames(rlang::syms(names(applicable)),
-                            as.character(applicable))
-    pipe <- dplyr::rename(pipe, !!!rename_args)
+  # ------------------------------------------------------------------
+  # 3) Der ER ændringer -> omdøb og skriv (streaming, uden collect)
+  # ------------------------------------------------------------------
+  dupes <- unique(new_names[duplicated(new_names)])
+  if (length(dupes) > 0) {
+    stop("Navnekollisioner efter omdøbning i ", input_path, ": ",
+         paste(dupes, collapse = ", "))
   }
 
+  rename_args <- stats::setNames(rlang::syms(col_names[changed]), new_names[changed])
+  pipe <- dplyr::rename(ds, !!!rename_args)
 
-  # 3d) Materialisér & skriv
-  #df <- dplyr::collect(df)
+  if (fs::dir_exists(output_path)) fs::dir_delete(output_path)
+  fs::dir_create(output_path)
+  arrow::write_dataset(
+    pipe,
+    path         = output_path,
+    format       = "parquet",
+    partitioning = if (length(part_keys) > 0) part_keys else NULL
+  )
 
-  #ds <- ds %>% to_arrow()
+  rm(pipe, ds)
+  gc(full = TRUE)
 
-  'tjek om en datovariabel er angivet til at partitionere efter og year ikke eksisterer allerede'
-  'så dan year med mutate og kontroller typen af datovariablen '
-
-  dir.create(dirname(output_path), recursive = TRUE)
-  #arrow::write_parquet(arrow::as_arrow_table(ds), sink = output_path)
-  if (!is.null(partition)) {
-    arrow::write_dataset(
-      pipe,
-      path        = output_path,
-      format      = "parquet",
-      partitioning = partition
-    )
-  } else {
-    # Ingen partitioning - skriv fladt
-    df_flat <- dplyr::collect(pipe)   # ← WARNING: materialiserer!
-    arrow::write_parquet(df_flat, sink = output_path)
-  }
-
-  rm(pipe,ds)
-  gc(full=TRUE)
   # ------------------------------------------------------------------
   # 4) Log summary
   # ------------------------------------------------------------------
-  log_parts <- character(0)
-  log_parts <- c(log_parts, "input: ", file)
-  log_parts <- c(log_parts, " | output: ", output_path)
+  .log(paste0("TRANSF | input: ", input_path,
+              " | output: ", output_path,
+              " | renames: ", paste0(col_names[changed], "->", new_names[changed], collapse = ", ")))
+  invisible(output_path)
+}
 
-  if (needs_prefix_strip) {
-    log_parts <- c(log_parts,
-                   " | prefix strip: ", paste(prefix_cols, collapse = ", "))
-  }
-  if (needs_rename) {
-    pairs <- paste0(rename_hits, "->", renames[rename_hits], sep = "")
-    log_parts <- c(log_parts,
-                   " | renames: ", paste(pairs, collapse = ", "))
-  }
-  'if (needs_pnr_filter) {
-    log_parts <- c(log_parts,
-                   " | pnr missing dropped: ", n_pnr_missing,
-                   " rows (", n_before, "->", n_after, ")")
-  }
-  '
-  .log(paste0("TRANSF |", paste(log_parts, collapse = "")))
-  }
-  invisible(NULL)
+#' Nye variabelnavne: fjern C_/D_/V_ og omdøb efter renames
+#'
+#' Der slås først op på det oprindelige navn (fx v_cpr), derefter på navnet
+#' uden præfiks (fx recnum fra v_recnum), uden hensyn til store/små bogstaver.
+#' Variable i 'keep' (partitioner) ændres ikke.
+step2_new_names <- function(col_names, renames, keep = character(0)) {
+  stripped <- gsub("^(C_|c_|D_|d_|V_|v_)", "", col_names)
+  lookup   <- stats::setNames(unname(renames), tolower(names(renames)))   # opslag uden hensyn til store/små bogstaver
+  out <- ifelse(tolower(col_names) %in% names(lookup), lookup[tolower(col_names)],
+                ifelse(tolower(stripped) %in% names(lookup), lookup[tolower(stripped)], stripped))
+  out <- unname(out)
+  out[col_names %in% keep] <- col_names[col_names %in% keep]
+  out
+}
+
+#' Navne på hive-partitioner i en datasætmappe (fx "year" for year=2010/)
+.hive_keys <- function(path) {
+  subdirs <- basename(fs::dir_ls(path, type = "directory", recurse = TRUE))
+  keys <- unique(sub("=.*$", "", subdirs[grepl("^[^=]+=", subdirs)]))
+  keys
 }
 
 renames <- c(
@@ -176,8 +155,8 @@ renames <- c(
   "diagnosetype_parent"    = "diagtype_parent",
   "dato_start"             = "start",
   "dato_slut"              = "slut",
-  "dato_indberetning"      = "dato_indberetning_proc",
-  "tidspunkt_indberetning" = "tidspunkt_indberetning_proc",
+  # dato_indberetning og tidspunkt_indberetning omdøbes ikke; get_data()
+  # omdøber selv enslydende variable fra flere tabeller (_b, _c)
   "tidspunkt_start"        = "starttid",
   "tidspunkt_slut"         = "sluttid",
   "procedurekode"          = "proc",

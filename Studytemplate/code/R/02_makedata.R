@@ -35,6 +35,13 @@ studie <- studie %>%
 #   distinct(pnr, idate, .keep_all = TRUE) %>%
 #   select(pnr, idate, baseind = indicator)
 
+# Matchet design (riskset$use i 00_config.R): cases og kontroller med casens
+# indexdato; setid = casens pnr, case = 1 for casen og 0 for kontroller
+if (isTRUE(riskset$use)) {
+  studie <- read_data("matchpop") %>%
+    transmute(pnr = pnr_control, idate, case, setid = pnr_case, n_risk)
+}
+
 # Alternativ: indexdato fra et andet udtræk, fx første operation
 # studie <- read_data("opr_pci_all") %>%
 #   group_by(pnr) %>% summarise(idate = min(as.Date(start_proc)), .groups = "drop")
@@ -78,15 +85,29 @@ studie <- merge_data(studie, sets = supplemental$LMDB, type = "LMDB",
 #                      indexdate = "idate", datevar = "samplingdate",
 #                      invar = "samplingdate value")
 
-# SAS: %reduceMediPeriods() / %mergePeriods() (behandlingsperioder ud fra
-# receptdata), %jointrt() og %DaysCov() er endnu ikke porteret.
+# Behandlingsperioder ud fra receptdata (SAS: %trtPeriods, %jointrtPeriods,
+# %mergetrtPeriods, %DaysCov). Kræver at LMDB-udtrækket har pakningsstørrelse og
+# antal pakninger: tilføj fx getvar = "packsize npack" i get_data() i 01_querydata.R.
+# Se mastercode/R/help/trt_periods.md m.fl.
+#
+# ace_per <- trt_periods(read_data("lmdb_ace_all"), drug = "indicator", type = 1,
+#                        tabs_per_day = 1, name = "ace")
+# arb_per <- trt_periods(read_data("lmdb_arb_all"), drug = "indicator", type = 1,
+#                        tabs_per_day = 1, name = "arb")
+# ras_per <- join_trt_periods(list(ace = ace_per, arb = arb_per), name = "ras")
+# studie  <- merge_trt_periods(studie, ras_per, indexdate = "idate", pervar = "ras")
+# studie  <- days_cov(studie, ras_per, "idate", days = 365, pervar = "ras",
+#                     outvar = "ras_cov365")          # dage dækket og PDC første år
 
 # ----------------------------------------------------------------------------
 # 3. Populationsoplysninger (SAS: %mergePop)
 # ----------------------------------------------------------------------------
-# Forenklet: oplysninger fra populationstabellen (fuldt CPR-udtræk) flettes på
-# pr. pnr. Vandringer før/efter indexdato (udv_dato/indv_dato) er endnu ikke
-# porteret.
+# Oplysninger fra populationstabellen (fuldt CPR-udtræk: køn, fødsels- og
+# dødsdato) flettes på pr. pnr. Fra vandringstabellen dannes pr. pnr og
+# indexdato:
+#   resident_idate  bosat i Danmark på indexdatoen (TRUE/FALSE)
+#   pop_out         udvandringsdato efter indexdatoen (NA = ikke udvandret)
+# Personer uden vandringer har været bosat hele perioden.
 
 if (file.exists(file.path(getOption("dst_work_dir"), "population_full_all.parquet"))) {
   pop_info <- read_data("population_full_all") %>%
@@ -95,6 +116,23 @@ if (file.exists(file.path(getOption("dst_work_dir"), "population_full_all.parque
   studie <- studie %>%
     select(-any_of(setdiff(names(pop_info), "pnr"))) %>%
     left_join(pop_info, by = "pnr")
+}
+
+if (file.exists(file.path(getOption("dst_work_dir"), "vandringer_full_all.parquet"))) {
+  vandr <- read_data("vandringer_full_all") %>%
+    transmute(pnr, indv_dato = as.Date(indv_dato), udv_dato = as.Date(udv_dato)) %>%
+    distinct()
+  ophold <- studie %>%
+    distinct(pnr, idate) %>%
+    inner_join(vandr, by = "pnr", relationship = "many-to-many") %>%
+    filter(indv_dato <= idate, idate < udv_dato) %>%            # opholdet der dækker idate
+    group_by(pnr, idate) %>%
+    summarise(pop_out = min(udv_dato), .groups = "drop")
+  studie <- studie %>%
+    select(-any_of(c("pop_out", "resident_idate"))) %>%
+    left_join(ophold, by = c("pnr", "idate")) %>%
+    mutate(resident_idate = !is.na(pop_out) | !pnr %in% vandr$pnr,
+           pop_out = if_else(pop_out >= as.Date("2099-01-01"), as.Date(NA), pop_out))
 }
 
 # backup af studie

@@ -8,24 +8,30 @@
 # Metadata structure to identify datasources on Statistics Denmark
 datasources <- tibble::tibble(
   head     = character(),
-  source   = list(),   # listekolonne: fx c("LPR","PRIV","PSYK","LPR3")
-  keytbl   = list(),   # listekolonne: fx c("lpr_adm", "priv_adm", ...)
-  datatbl  = list(),   # listekolonne
-  datatbl2 = list(),   # listekolonne
+  source   = list(),   # list column, e.g. c("LPR","PRIV","PSYK","LPR3")
+  keytbl   = list(),   # list column, e.g. c("lpr_adm", "priv_adm", ...)
+  datatbl  = list(),   # list column
+  datatbl2 = list(),   # list column
   key      = character(),
   code     = character(),
   date     = character(),
   select   = list()
 )
 
+#' Define (or redefine) a datasource (SAS: %DatasourceDef)
+#'
+#' Table names are given per source (one per source, or one shared by all) as a
+#' string "lpr_adm priv_adm" or a vector. A definition with an existing head
+#' replaces the old one.
+#' @return The new row of 'datasources' (invisibly).
 add_datasource <- function(
     head,                # Short identifier used throughout
-    source,              # Main data source, primarily used to distinquish hospital data sources 
+    source,              # Main data source(s), primarily used to distinguish hospital data sources
     keytbl,              # Data file with person id 
     datatbl  = "",       # Suppl data file, optional
     datatbl2 = "",       # Additional suppl data file, optional
     key      = "",       # Key to link keytbl, datatbl and datatbl2
-    code     = "",       # Variable with code used for dataextract with get()
+    code     = "",       # Variable with the codes used for extraction with get_data()
     date     = "",       # Date variable
     select   = ""        # Default minimal list of variables being extracted
 ) {
@@ -39,8 +45,7 @@ add_datasource <- function(
   data_tbl2_v <- normalize_vec(datatbl2)
   select_v <- normalize_vec(select)
   
-  # Regler:
-  # - keytbl samme længde som source (én pr. source)
+  # keytbl, datatbl and datatbl2: one table, or one per source
 
   check_len(key_tbl_v,   "keytbl", length(src_v))
   if (!missing(datatbl)){
@@ -50,7 +55,7 @@ add_datasource <- function(
     check_len(data_tbl2_v,  "datatbl2", length(key_tbl_v))
   } 
   
-  new_row <- tibble(
+  new_row <- tibble::tibble(
     head     = as.character(head),
     source   = list(src_v),
     keytbl   = list(key_tbl_v),
@@ -64,12 +69,12 @@ add_datasource <- function(
   
   existing_idx <- which(datasources$head == head)
   if (length(existing_idx) > 0) {
-    datasources <<- bind_rows(
+    datasources <<- dplyr::bind_rows(
       datasources[-existing_idx, ],
       new_row
     )
   } else {
-    datasources <<- bind_rows(datasources, new_row)
+    datasources <<- dplyr::bind_rows(datasources, new_row)
   }
   
   invisible(new_row)

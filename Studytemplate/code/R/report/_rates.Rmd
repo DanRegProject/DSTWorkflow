@@ -1,0 +1,14 @@
+# Incidence rates
+
+Rates per `r setting("per")` person-years with 95% confidence intervals,
+overall and by `r setting("exposure")`, at `r paste(setting("fup"), collapse = ", ")` years of follow-up.
+
+```{r rates}
+rates <- dplyr::bind_rows(
+  gen_rates(d, c(endp, endp_d), label = "All"),
+  gen_rates(d, c(endp, endp_d), by = setting("exposure"), label = "By exposure"),
+  gen_rates(d, c(endp, endp_d), by = c("sex", setting("exposure")), label = "Within sex")
+)
+report(dplyr::filter(rates, analysis != "Within sex"))
+store_results(rates = rates)
+```

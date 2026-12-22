@@ -1,0 +1,18 @@
+# Table 1
+
+Categorical data are presented as n (%), continuous data as mean (SD) or
+median (IQR). SMD: standardized mean difference between the groups.
+
+**Baseline characteristics**
+
+```{r table1}
+t1_diag <- table1(d, tab1_diag)
+report(t1_diag)
+```
+
+**Medication**, prescriptions within 365 days before the index date.
+
+```{r table1medi}
+t1_medi <- table1(d, tab1_medi)
+report(t1_medi)
+```

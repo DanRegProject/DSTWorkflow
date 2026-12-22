@@ -1,0 +1,17 @@
+# Propensity score weighting
+
+The propensity of treatment is estimated with a logistic regression on:
+`r paste(pvar, collapse = ", ")`. Stabilized inverse probability of
+treatment weights (ATE) are used in the following analyses.
+
+```{r propensity}
+d <- gen_ipw(d, pvar, estimand = "ATE")
+analysis_setup(weights = "ipw")           # vægtene bruges i resten af rapporten
+plot_ps(d, "ipw_ps", file = "propensity_score")
+```
+
+**Weighted baseline characteristics** (balance after weighting)
+
+```{r table1w}
+report(table1(d, tab1_diag))
+```

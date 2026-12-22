@@ -45,24 +45,18 @@ get_data <- function(
     conn            = NULL
 ){
 
-  # -- 0. Defaults for quick testing -------------------------------------
-  # type        <- "lmdb"
-  # indicators  <- "ace"
-  # conn        <- duck_conn
-  # ----------------------------------------------------------------------
-
   # -- 1. Validate inputs ------------------------------------------------
   if (is.null(type) || is.null(indicators))
     stop("Both 'type' and 'indicators' must be specified.")
 
   type <- toupper(as.character(type))
 
-  # Accept "Ace Aldo", c("Ace","Aldo") or c("Ace Aldo", "Loop"); unique (SAS: %nonrep) [1]
+  # Accept "Ace Aldo", c("Ace","Aldo") or c("Ace Aldo", "Loop"); unique (SAS: %nonrep)
   indicators <- toupper(normalize_vec(indicators))
 
   ds <- get_datasource(type)
 
-  # List of sources for this type (from datasource metadata [2])
+  # List of sources for this type (from datasource metadata)
   sources <- unlist(ds$source)   # e.g. c("LMDB") or c("LPR", "PRIV")
 
   # One connection for all queries, with parquet tables visible
@@ -89,8 +83,8 @@ get_data <- function(
   groups <- c(if (any(has_codes)) list(indicators[has_codes]),
               as.list(indicators[!has_codes]))
 
-  # -- 2. Loop over sources, all indicators in one query [1] -------------
-  #    Mirrors: %do s=1 %to &nsource  /  %do N=1 %to &nsets  [1]
+  # -- 2. Loop over sources, all indicators in one query -------------
+  #    Mirrors: %do s=1 %to &nsource  /  %do N=1 %to &nsets 
   source_rows <- list()
 
   for (src in sources) {
@@ -118,7 +112,7 @@ get_data <- function(
 
       if (is.null(rows) || nrow(rows) == 0L) next
 
-      # Tag with source (SAS: source=lowcase(scan("&SOURCE",_in)) [1]);
+      # Tag with source (SAS: source=lowcase(scan("&SOURCE",_in)));
       # the indicator column (SAS: &type.outcome) is set in the query
       rows$source <- tolower(src)
       rows <- dplyr::relocate(rows, "indicator", .after = "source")
@@ -132,7 +126,7 @@ get_data <- function(
     return(list())
   }
 
-  # Combine all sources (SAS: set &filelist [1]), then one table per indicator
+  # Combine all sources (SAS: set &filelist), then one table per indicator
   all_rows <- dplyr::bind_rows(.harmonize_types(source_rows))
 
   result_list <- list()
@@ -140,10 +134,10 @@ get_data <- function(
     combined <- all_rows[all_rows$indicator == ind, , drop = FALSE]
     if (nrow(combined) == 0L) next
 
-    # Deduplicate identical rows (SAS: select distinct / proc sort nodupkey by &stdgetvar [1])
+    # Deduplicate identical rows (SAS: select distinct / proc sort nodupkey by &stdgetvar)
     combined <- dplyr::distinct(combined)
 
-    # Sort (SAS: proc sort by pnr &stdgetdatevar &stdgetcodevar [1])
+    # Sort (SAS: proc sort by pnr &stdgetdatevar &stdgetcodevar)
     sort_cols <- Filter(
       function(x) length(x) == 1L && nzchar(x) && x %in% names(combined),
       list("pnr", ds$date, ds$code)
@@ -152,7 +146,7 @@ get_data <- function(
     if (length(sort_cols) > 0)
       combined <- dplyr::arrange(combined, dplyr::across(dplyr::all_of(sort_cols)))
 
-    # Name the object: <type>_<indicator>_<postfix>  (SAS: &type.&code.ALL [1])
+    # Name the object: <type>_<indicator>_<postfix>  (SAS: &type.&code.ALL)
     obj_name <- paste0(type, "_", ind, "_", toupper(out_datapostfix))
     result_list[[obj_name]] <- combined
   }

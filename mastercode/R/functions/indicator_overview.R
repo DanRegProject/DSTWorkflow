@@ -5,18 +5,19 @@
 # Internal helper functions are in utilities.R
 # ============================================================================
 
-#' Lav en oversigt over indikatorer
+#' Overview of the defined indicators
 #'
-#' @param type    NULL (alle) eller vektor af typer, fx "DIAG" eller c("DIAG","LMDB")
-#' @param name    NULL eller et regulært udtryk på navnet, fx "^LIB_" eller "BLEED"
-#' @param code    NULL eller et regulært udtryk på koderne, fx "^DI6" (finder indikatorer med mindst én matchende kode)
-#' @param long    FALSE: én række pr. indikator med koderne samlet i én celle
-#'                TRUE:  én række pr. kode (godt til filtrering og opslag i Excel)
-#' @param file    NULL eller sti til .xlsx-fil, der skrives
-#' @param by_type TRUE: ét ark pr. type i Excel-filen (plus et samlet ark)
-#' @param ind     indikatortabellen (standard: det globale objekt 'indicators')
+#' @param type    NULL (all) or vector of types, e.g. "DIAG" or c("DIAG","LMDB").
+#' @param name    NULL or a regular expression on the name, e.g. "^LIB_" or "BLEED".
+#' @param code    NULL or a regular expression on the codes, e.g. "^DI6" (indicators
+#'                with at least one matching code).
+#' @param long    FALSE: one row per indicator with the codes in one cell;
+#'                TRUE: one row per code (handy for filtering in Excel; needs tidyr).
+#' @param file    NULL or path of an .xlsx file to write.
+#' @param by_type TRUE: one sheet per type in the Excel file (plus one with all).
+#' @param ind     The indicator table (default the global object 'indicators').
 #'
-#' @return tibble med oversigten (usynligt, hvis der skrives til fil)
+#' @return tibble with the overview (invisibly when written to file).
 indicator_overview <- function(type    = NULL,
                                name    = NULL,
                                code    = NULL,
@@ -27,7 +28,7 @@ indicator_overview <- function(type    = NULL,
 
   x <- ind
 
-  # Argumenterne hedder det samme som kolonnerne; kopiér dem, så data masking ikke forveksler dem
+  # the arguments have the same names as the columns; copy them to avoid data masking mix-ups
   sel_type <- if (is.null(type)) NULL else toupper(type)
   sel_name <- name
 
@@ -45,7 +46,7 @@ indicator_overview <- function(type    = NULL,
   }
 
   if (nrow(x) == 0L) {
-    message("Ingen indikatorer matcher udvælgelsen.")
+    message("No indicators match the selection.")
     return(invisible(x))
   }
 
@@ -86,14 +87,14 @@ indicator_overview <- function(type    = NULL,
 }
 
 # ---------------------------------------------------------------------------
-# Eksempler
+# Examples
 # ---------------------------------------------------------------------------
-# indicator_overview()                                  # alle indikatorer i konsollen
-# indicator_overview(type = "DIAG")                     # kun diagnoser
+# indicator_overview()                                  # all indicators in the console
+# indicator_overview(type = "DIAG")                     # diagnoses only
 # indicator_overview(type = c("LMDB", "LAB"), name = "^LIB_")
-# indicator_overview(code = "^DI6")                     # alle med en kode der starter med DI6
-# indicator_overview(type = "DIAG", long = TRUE)        # én række pr. kode
+# indicator_overview(code = "^DI6")                     # all with a code starting with DI6
+# indicator_overview(type = "DIAG", long = TRUE)        # one row per code
 #
-# indicator_overview(file = "indikatorer_alle.xlsx")    # alle, ét ark pr. type
+# indicator_overview(file = "indicators_all.xlsx")      # all, one sheet per type
 # indicator_overview(name = "^LIB_", long = TRUE,
-#                    file = "p006_indikatorer_koder.xlsx")
+#                    file = "p006_indicator_codes.xlsx")
